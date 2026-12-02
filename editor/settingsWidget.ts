@@ -1,4 +1,5 @@
 import * as GG from '../src/types';
+import { t } from './i18n';
 import { addListenerToClass, alterClass, arraysStrictlyEqualIgnoringOrder, CLASS_ACTIVE, CLASS_LOADING, CLASS_TRANSITION, ELLIPSIS, escapeHtml, formatCommaSeparatedList, getRepoName, observeElemScroll, SVG_ICONS, updateGlobalViewState } from './utils';
 import { DialogInputType } from './dialog';
 import type { DialogInput, DialogInputValue } from './dialog';
@@ -37,7 +38,7 @@ export class SettingsWidget {
 
 		this.widgetElem = document.createElement('div');
 		this.widgetElem.id = 'settingsWidget';
-		this.widgetElem.innerHTML = '<h2>仓库设置</h2><div id="settingsContent"></div><div id="settingsLoading"></div><div id="settingsClose"></div>';
+		this.widgetElem.innerHTML = '<h2>' + t('仓库设置') + '</h2><div id="settingsContent"></div><div id="settingsLoading"></div><div id="settingsClose"></div>';
 		document.body.appendChild(this.widgetElem);
 
 		observeElemScroll('settingsWidget', this.scrollTop, (scrollTop) => {
@@ -146,7 +147,7 @@ export class SettingsWidget {
 			const initialBranchesLocallyConfigured = this.repo.onRepoLoadShowCheckedOutBranch !== GG.BooleanOverride.Default || this.repo.onRepoLoadShowSpecificBranches !== null;
 			const initialBranches: string[] = [];
 			if (getOnRepoLoadShowCheckedOutBranch(this.repo.onRepoLoadShowCheckedOutBranch)) {
-				initialBranches.push('已检出的分支');
+				initialBranches.push(t('已检出的分支'));
 			}
 			const branchOptions = this.view.getBranchOptions();
 			getOnRepoLoadShowSpecificBranches(this.repo.onRepoLoadShowSpecificBranches).forEach((branch) => {
@@ -157,71 +158,71 @@ export class SettingsWidget {
 			});
 			const initialBranchesStr = initialBranches.length > 0
 				? escapeHtml(formatCommaSeparatedList(initialBranches))
-				: '显示全部';
+				: t('显示全部');
 
-			let html = '<div class="settingsSection general"><h3>通用</h3>' +
+			let html = '<div class="settingsSection general"><h3>' + t('通用') + '</h3>' +
 				'<table>' +
-				'<tr class="lineAbove"><td class="left">名称：</td><td class="leftWithEllipsis" title="' + escapedRepoName + (this.repo.name === null ? '（来自文件系统的默认名称）' : '') + '">' + escapedRepoName + '</td><td class="btns right"><div id="editRepoName" title="编辑名称' + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div>' + (this.repo.name !== null ? ' <div id="deleteRepoName" title="删除名称' + ELLIPSIS + '">' + SVG_ICONS.close + '</div>' : '') + '</td></tr>' +
-				'<tr class="lineAbove lineBelow"><td class="left">初始分支：</td><td class="leftWithEllipsis" title="' + initialBranchesStr + '（' + (initialBranchesLocallyConfigured ? '本地' : '全局') + '）">' + initialBranchesStr + '</td><td class="btns right"><div id="editInitialBranches" title="编辑初始分支' + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div>' + (initialBranchesLocallyConfigured ? ' <div id="clearInitialBranches" title="清除初始分支' + ELLIPSIS + '">' + SVG_ICONS.close + '</div>' : '') + '</td></tr>' +
+				'<tr class="lineAbove"><td class="left">' + t('名称：') + '</td><td class="leftWithEllipsis" title="' + escapedRepoName + (this.repo.name === null ? t('（来自文件系统的默认名称）') : '') + '">' + escapedRepoName + '</td><td class="btns right"><div id="editRepoName" title="' + t('编辑名称') + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div>' + (this.repo.name !== null ? ' <div id="deleteRepoName" title="' + t('删除名称') + ELLIPSIS + '">' + SVG_ICONS.close + '</div>' : '') + '</td></tr>' +
+				'<tr class="lineAbove lineBelow"><td class="left">' + t('初始分支：') + '</td><td class="leftWithEllipsis" title="' + initialBranchesStr + '（' + (initialBranchesLocallyConfigured ? t('本地') : t('全局')) + '）">' + initialBranchesStr + '</td><td class="btns right"><div id="editInitialBranches" title="' + t('编辑初始分支') + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div>' + (initialBranchesLocallyConfigured ? ' <div id="clearInitialBranches" title="' + t('清除初始分支') + ELLIPSIS + '">' + SVG_ICONS.close + '</div>' : '') + '</td></tr>' +
 				'</table>' +
-				'<label id="settingsShowStashes"><input type="checkbox" id="settingsShowStashesCheckbox" tabindex="-1"><span class="customCheckbox"></span>显示贮藏</label><br/>' +
-				'<label id="settingsShowTags"><input type="checkbox" id="settingsShowTagsCheckbox" tabindex="-1"><span class="customCheckbox"></span>显示标签</label><br/>' +
-				'<label id="settingsIncludeCommitsMentionedByReflogs"><input type="checkbox" id="settingsIncludeCommitsMentionedByReflogsCheckbox" tabindex="-1"><span class="customCheckbox"></span>包含仅被 reflog 引用的提交</label><span class="settingsWidgetInfo" title="仅在显示全部分支时生效。">' + SVG_ICONS.info + '</span><br/>' +
-				'<label id="settingsOnlyFollowFirstParent"><input type="checkbox" id="settingsOnlyFollowFirstParentCheckbox" tabindex="-1"><span class="customCheckbox"></span>仅跟随提交的第一父提交</label><span class="settingsWidgetInfo" title="在发现要加载的提交时，不跟踪提交的所有父提交，而仅跟踪第一父提交。">' + SVG_ICONS.info + '</span>' +
+				'<label id="settingsShowStashes"><input type="checkbox" id="settingsShowStashesCheckbox" tabindex="-1"><span class="customCheckbox"></span>' + t('显示贮藏') + '</label><br/>' +
+				'<label id="settingsShowTags"><input type="checkbox" id="settingsShowTagsCheckbox" tabindex="-1"><span class="customCheckbox"></span>' + t('显示标签') + '</label><br/>' +
+				'<label id="settingsIncludeCommitsMentionedByReflogs"><input type="checkbox" id="settingsIncludeCommitsMentionedByReflogsCheckbox" tabindex="-1"><span class="customCheckbox"></span>' + t('包含仅被 reflog 引用的提交') + '</label><span class="settingsWidgetInfo" title="' + t('仅在显示全部分支时生效。') + '">' + SVG_ICONS.info + '</span><br/>' +
+				'<label id="settingsOnlyFollowFirstParent"><input type="checkbox" id="settingsOnlyFollowFirstParentCheckbox" tabindex="-1"><span class="customCheckbox"></span>' + t('仅跟随提交的第一父提交') + '</label><span class="settingsWidgetInfo" title="' + t('在发现要加载的提交时，不跟踪提交的所有父提交，而仅跟踪第一父提交。') + '">' + SVG_ICONS.info + '</span>' +
 				'</div>';
 
 			let userNameSet = false, userEmailSet = false;
 			if (this.config !== null) {
-				html += '<div class="settingsSection centered"><h3>用户信息</h3>';
+				html += '<div class="settingsSection centered"><h3>' + t('用户信息') + '</h3>';
 				const userName = this.config.user.name, userEmail = this.config.user.email;
 				userNameSet = userName.local !== null || userName.global !== null;
 				userEmailSet = userEmail.local !== null || userEmail.global !== null;
 				if (userNameSet || userEmailSet) {
-					const escapedUserName = escapeHtml(userName.local ?? userName.global ?? '未设置');
-					const escapedUserEmail = escapeHtml(userEmail.local ?? userEmail.global ?? '未设置');
+					const escapedUserName = escapeHtml(userName.local ?? userName.global ?? t('未设置'));
+					const escapedUserEmail = escapeHtml(userEmail.local ?? userEmail.global ?? t('未设置'));
 					html += '<table>' +
-						'<tr><td class="left">用户名：</td><td class="leftWithEllipsis" title="' + escapedUserName + (userNameSet ? '（' + (userName.local !== null ? '本地' : '全局') + '）' : '') + '">' + escapedUserName + '</td></tr>' +
-						'<tr><td class="left">用户邮箱：</td><td class="leftWithEllipsis" title="' + escapedUserEmail + (userEmailSet ? '（' + (userEmail.local !== null ? '本地' : '全局') + '）' : '') + '">' + escapedUserEmail + '</td></tr>' +
+						'<tr><td class="left">' + t('用户名：') + '</td><td class="leftWithEllipsis" title="' + escapedUserName + (userNameSet ? '（' + (userName.local !== null ? t('本地') : t('全局')) + '）' : '') + '">' + escapedUserName + '</td></tr>' +
+						'<tr><td class="left">' + t('用户邮箱：') + '</td><td class="leftWithEllipsis" title="' + escapedUserEmail + (userEmailSet ? '（' + (userEmail.local !== null ? t('本地') : t('全局')) + '）' : '') + '">' + escapedUserEmail + '</td></tr>' +
 						'</table>' +
-						'<div class="settingsSectionButtons"><div id="editUserDetails" class="editBtn">' + SVG_ICONS.pencil + '编辑</div><div id="removeUserDetails" class="removeBtn">' + SVG_ICONS.close + '移除</div></div>';
+						'<div class="settingsSectionButtons"><div id="editUserDetails" class="editBtn">' + SVG_ICONS.pencil + t('编辑') + '</div><div id="removeUserDetails" class="removeBtn">' + SVG_ICONS.close + t('移除') + '</div></div>';
 				} else {
-					html += '<span>用户信息（如姓名和邮箱）由 Git 用于记录提交对象中的作者与提交者。</span>' +
-						'<div class="settingsSectionButtons"><div id="editUserDetails" class="addBtn">' + SVG_ICONS.plus + '添加用户信息</div></div>';
+					html += '<span>' + t('用户信息（如姓名和邮箱）由 Git 用于记录提交对象中的作者与提交者。') + '</span>' +
+						'<div class="settingsSectionButtons"><div id="editUserDetails" class="addBtn">' + SVG_ICONS.plus + t('添加用户信息') + '</div></div>';
 				}
 				html += '</div>';
 
-				html += '<div class="settingsSection"><h3>远程配置</h3><table><tr><th>远程</th><th>URL</th><th>类型</th><th>操作</th></tr>';
+				html += '<div class="settingsSection"><h3>' + t('远程配置') + '</h3><table><tr><th>' + t('远程') + '</th><th>URL</th><th>' + t('类型') + '</th><th>' + t('操作') + '</th></tr>';
 				if (this.config.remotes.length > 0) {
 					const hideRemotes = this.repo.hideRemotes;
 					this.config.remotes.forEach((remote, i) => {
 						const hidden = hideRemotes.includes(remote.name);
-						const fetchUrl = escapeHtml(remote.url || '未设置'), pushUrl = escapeHtml(remote.pushUrl || remote.url || '未设置');
+						const fetchUrl = escapeHtml(remote.url || t('未设置')), pushUrl = escapeHtml(remote.pushUrl || remote.url || t('未设置'));
 						html += '<tr class="lineAbove">' +
-							'<td class="left" rowspan="2"><span class="hideRemoteBtn" data-index="' + i + '" title="' + (hidden ? '点击以显示此远程的分支。' : '点击以隐藏此远程的分支。') + '">' + (hidden ? SVG_ICONS.eyeClosed : SVG_ICONS.eyeOpen) + '</span>' + escapeHtml(remote.name) + '</td>' +
-							'<td class="leftWithEllipsis" title="拉取 URL：' + fetchUrl + '">' + fetchUrl + '</td><td>拉取</td>' +
-							'<td class="btns remoteBtns" rowspan="2" data-index="' + i + '"><div class="fetchRemote" title="从远程拉取' + ELLIPSIS + '">' + SVG_ICONS.download + '</div> <div class="pruneRemote" title="修剪远程' + ELLIPSIS + '">' + SVG_ICONS.branch + '</div><br><div class="editRemote" title="编辑远程' + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div> <div class="deleteRemote" title="删除远程' + ELLIPSIS + '">' + SVG_ICONS.close + '</div></td>' +
-							'</tr><tr><td class="leftWithEllipsis" title="推送 URL：' + pushUrl + '">' + pushUrl + '</td><td>推送</td></tr>';
+							'<td class="left" rowspan="2"><span class="hideRemoteBtn" data-index="' + i + '" title="' + (hidden ? t('点击以显示此远程的分支。') : t('点击以隐藏此远程的分支。')) + '">' + (hidden ? SVG_ICONS.eyeClosed : SVG_ICONS.eyeOpen) + '</span>' + escapeHtml(remote.name) + '</td>' +
+							'<td class="leftWithEllipsis" title="' + t('拉取 URL：') + fetchUrl + '">' + fetchUrl + '</td><td>' + t('拉取') + '</td>' +
+							'<td class="btns remoteBtns" rowspan="2" data-index="' + i + '"><div class="fetchRemote" title="' + t('从远程拉取') + ELLIPSIS + '">' + SVG_ICONS.download + '</div> <div class="pruneRemote" title="' + t('修剪远程') + ELLIPSIS + '">' + SVG_ICONS.branch + '</div><br><div class="editRemote" title="' + t('编辑远程') + ELLIPSIS + '">' + SVG_ICONS.pencil + '</div> <div class="deleteRemote" title="' + t('删除远程') + ELLIPSIS + '">' + SVG_ICONS.close + '</div></td>' +
+							'</tr><tr><td class="leftWithEllipsis" title="' + t('推送 URL：') + pushUrl + '">' + pushUrl + '</td><td>' + t('推送') + '</td></tr>';
 					});
 				} else {
-					html += '<tr class="lineAbove"><td colspan="4">此仓库尚未配置任何远程。</td></tr>';
+					html += '<tr class="lineAbove"><td colspan="4">' + t('此仓库尚未配置任何远程。') + '</td></tr>';
 				}
-				html += '</table><div class="settingsSectionButtons lineAbove"><div id="settingsAddRemote" class="addBtn">' + SVG_ICONS.plus + '添加远程</div></div></div>';
+				html += '</table><div class="settingsSectionButtons lineAbove"><div id="settingsAddRemote" class="addBtn">' + SVG_ICONS.plus + t('添加远程') + '</div></div></div>';
 			}
 
-			html += '<div class="settingsSection centered"><h3>议题链接</h3>';
+			html += '<div class="settingsSection centered"><h3>' + t('议题链接') + '</h3>';
 			const issueLinkingConfig = this.repo.issueLinkingConfig || globalState.issueLinkingConfig;
 			if (issueLinkingConfig !== null) {
 				const escapedIssue = escapeHtml(issueLinkingConfig.issue), escapedUrl = escapeHtml(issueLinkingConfig.url);
-				html += '<table><tr><td class="left">议题正则：</td><td class="leftWithEllipsis" title="' + escapedIssue + '">' + escapedIssue + '</td></tr><tr><td class="left">议题 URL：</td><td class="leftWithEllipsis" title="' + escapedUrl + '">' + escapedUrl + '</td></tr></table>' +
-					'<div class="settingsSectionButtons"><div id="editIssueLinking" class="editBtn">' + SVG_ICONS.pencil + '编辑</div><div id="removeIssueLinking" class="removeBtn">' + SVG_ICONS.close + '移除</div></div>';
+				html += '<table><tr><td class="left">' + t('议题正则：') + '</td><td class="leftWithEllipsis" title="' + escapedIssue + '">' + escapedIssue + '</td></tr><tr><td class="left">' + t('议题 URL：') + '</td><td class="leftWithEllipsis" title="' + escapedUrl + '">' + escapedUrl + '</td></tr></table>' +
+					'<div class="settingsSectionButtons"><div id="editIssueLinking" class="editBtn">' + SVG_ICONS.pencil + t('编辑') + '</div><div id="removeIssueLinking" class="removeBtn">' + SVG_ICONS.close + t('移除') + '</div></div>';
 			} else {
-				html += '<span>议题链接会把提交与标签消息中的议题编号转换为超链接，点击即可在你的议题跟踪系统中打开对应议题。如果分支名称中包含议题编号，也可以通过该分支的上下文菜单查看议题。</span>' +
-					'<div class="settingsSectionButtons"><div id="editIssueLinking" class="addBtn">' + SVG_ICONS.plus + '添加议题链接</div></div>';
+				html += '<span>' + t('议题链接会把提交与标签消息中的议题编号转换为超链接，点击即可在你的议题跟踪系统中打开对应议题。如果分支名称中包含议题编号，也可以通过该分支的上下文菜单查看议题。') + '</span>' +
+					'<div class="settingsSectionButtons"><div id="editIssueLinking" class="addBtn">' + SVG_ICONS.plus + t('添加议题链接') + '</div></div>';
 			}
 			html += '</div>';
 
 			if (this.config !== null) {
-				html += '<div class="settingsSection centered"><h3>创建 Pull Request</h3>';
+				html += '<div class="settingsSection centered"><h3>' + t('创建 Pull Request') + '</h3>';
 				const pullRequestConfig = this.repo.pullRequestConfig;
 				if (pullRequestConfig !== null) {
 					const provider = escapeHtml((pullRequestConfig.provider === GG.PullRequestProvider.Bitbucket
@@ -235,29 +236,29 @@ export class SettingsWidget {
 					const source = escapeHtml(pullRequestConfig.sourceOwner + '/' + pullRequestConfig.sourceRepo + '（' + pullRequestConfig.sourceRemote + '）');
 					const destination = escapeHtml(pullRequestConfig.destOwner + '/' + pullRequestConfig.destRepo + (pullRequestConfig.destRemote !== null ? '（' + pullRequestConfig.destRemote + '）' : ''));
 					const destinationBranch = escapeHtml(pullRequestConfig.destBranch);
-					html += '<table><tr><td class="left">提供方：</td><td class="leftWithEllipsis" title="' + provider + '">' + provider + '</td></tr>' +
-						'<tr><td class="left">源仓库：</td><td class="leftWithEllipsis" title="' + source + '">' + source + '</td></tr>' +
-						'<tr><td class="left">目标仓库：</td><td class="leftWithEllipsis" title="' + destination + '">' + destination + '</td></tr>' +
-						'<tr><td class="left">目标分支：</td><td class="leftWithEllipsis" title="' + destinationBranch + '">' + destinationBranch + '</td></tr></table>' +
-						'<div class="settingsSectionButtons"><div id="editPullRequestIntegration" class="editBtn">' + SVG_ICONS.pencil + '编辑</div><div id="removePullRequestIntegration" class="removeBtn">' + SVG_ICONS.close + '移除</div></div>';
+					html += '<table><tr><td class="left">' + t('提供方：') + '</td><td class="leftWithEllipsis" title="' + provider + '">' + provider + '</td></tr>' +
+						'<tr><td class="left">' + t('源仓库：') + '</td><td class="leftWithEllipsis" title="' + source + '">' + source + '</td></tr>' +
+						'<tr><td class="left">' + t('目标仓库：') + '</td><td class="leftWithEllipsis" title="' + destination + '">' + destination + '</td></tr>' +
+						'<tr><td class="left">' + t('目标分支：') + '</td><td class="leftWithEllipsis" title="' + destinationBranch + '">' + destinationBranch + '</td></tr></table>' +
+						'<div class="settingsSectionButtons"><div id="editPullRequestIntegration" class="editBtn">' + SVG_ICONS.pencil + t('编辑') + '</div><div id="removePullRequestIntegration" class="removeBtn">' + SVG_ICONS.close + t('移除') + '</div></div>';
 				} else {
-					html += '<span>“创建 Pull Request”集成可以自动打开并预填 Pull Request 表单，直接从分支的上下文菜单发起。</span>' +
-						'<div class="settingsSectionButtons"><div id="editPullRequestIntegration" class="addBtn">' + SVG_ICONS.plus + '配置“创建 Pull Request”集成</div></div>';
+					html += '<span>' + t('“创建 Pull Request”集成可以自动打开并预填 Pull Request 表单，直接从分支的上下文菜单发起。') + '</span>' +
+						'<div class="settingsSectionButtons"><div id="editPullRequestIntegration" class="addBtn">' + SVG_ICONS.plus + t('配置“创建 Pull Request”集成') + '</div></div>';
 				}
 				html += '</div>';
 			}
 
-			html += '<div class="settingsSection"><h3>Git Graph 配置</h3><div class="settingsSectionButtons">' +
-				'<div id="exportRepositoryConfig">' + SVG_ICONS.package + '导出仓库配置</div>' +
+			html += '<div class="settingsSection"><h3>' + t('Git Graph 配置') + '</h3><div class="settingsSectionButtons">' +
+				'<div id="exportRepositoryConfig">' + SVG_ICONS.package + t('导出仓库配置') + '</div>' +
 				'</div></div>';
 
 			this.contentsElem.innerHTML = html;
 
 			document.getElementById('editRepoName')!.addEventListener('click', () => {
 				if (this.currentRepo === null || this.repo === null) return;
-				dialog.showForm('为此仓库指定一个名称：', [
-					{ type: DialogInputType.Text, name: '名称', default: this.repo.name || '', placeholder: getRepoName(this.currentRepo) }
-				], '保存名称', (values) => {
+				dialog.showForm(t('为此仓库指定一个名称：'), [
+					{ type: DialogInputType.Text, name: t('名称'), default: this.repo.name || '', placeholder: getRepoName(this.currentRepo) }
+				], t('保存名称'), (values) => {
 					if (this.currentRepo === null) return;
 					this.view.saveRepoStateValue(this.currentRepo, 'name', <string>values[0] || null);
 					this.view.renderRepoDropdownOptions();
@@ -268,7 +269,7 @@ export class SettingsWidget {
 			if (this.repo.name !== null) {
 				document.getElementById('deleteRepoName')!.addEventListener('click', () => {
 					if (this.currentRepo === null || this.repo === null || this.repo.name === null) return;
-					dialog.showConfirmation('确定要删除为此仓库手动配置的名称 <b><i>' + escapeHtml(this.repo.name) + '</i></b>，并改用来自文件系统的默认名称 <b><i>' + escapeHtml(getRepoName(this.currentRepo)) + '</i></b> 吗？', '是的，删除', () => {
+					dialog.showConfirmation(t('确定要删除为此仓库手动配置的名称 <b><i>{0}</i></b>，并改用来自文件系统的默认名称 <b><i>{1}</i></b> 吗？', [escapeHtml(this.repo.name), escapeHtml(getRepoName(this.currentRepo))]), t('是的，删除'), () => {
 						if (this.currentRepo === null) return;
 						this.view.saveRepoStateValue(this.currentRepo, 'name', null);
 						this.view.renderRepoDropdownOptions();
@@ -281,22 +282,22 @@ export class SettingsWidget {
 				if (this.repo === null) return;
 				const showCheckedOutBranch = getOnRepoLoadShowCheckedOutBranch(this.repo.onRepoLoadShowCheckedOutBranch);
 				const showSpecificBranches = getOnRepoLoadShowSpecificBranches(this.repo.onRepoLoadShowSpecificBranches);
-				dialog.showForm('<b>配置初始分支</b><p style="margin:6px 0;">配置在 Git Graph 视图中加载此仓库时最初显示的分支。</p><p style="font-size:12px; margin:6px 0 0 0;">注意：当“已检出分支”被禁用且未选择任何“指定分支”时，将显示所有分支。</p>', [
-					{ type: DialogInputType.Checkbox, name: '已检出分支', value: showCheckedOutBranch },
-					{ type: DialogInputType.Select, name: '指定分支', options: this.view.getBranchOptions(), defaults: showSpecificBranches, multiple: true }
-				], '保存配置', (values) => {
+				dialog.showForm('<b>' + t('配置初始分支') + '</b><p style="margin:6px 0;">' + t('配置在 Git Graph 视图中加载此仓库时最初显示的分支。') + '</p><p style="font-size:12px; margin:6px 0 0 0;">' + t('注意：当“已检出分支”被禁用且未选择任何“指定分支”时，将显示所有分支。') + '</p>', [
+					{ type: DialogInputType.Checkbox, name: t('已检出分支'), value: showCheckedOutBranch },
+					{ type: DialogInputType.Select, name: t('指定分支'), options: this.view.getBranchOptions(), defaults: showSpecificBranches, multiple: true }
+				], t('保存配置'), (values) => {
 					if (this.currentRepo === null) return;
 					if (showCheckedOutBranch !== values[0] || !arraysStrictlyEqualIgnoringOrder(showSpecificBranches, <string[]>values[1])) {
 						this.view.saveRepoStateValue(this.currentRepo, 'onRepoLoadShowCheckedOutBranch', values[0] ? GG.BooleanOverride.Enabled : GG.BooleanOverride.Disabled);
 						this.view.saveRepoStateValue(this.currentRepo, 'onRepoLoadShowSpecificBranches', <string[]>values[1]);
 						this.render();
 					}
-				}, null, '取消', null, false);
+				}, null, t('取消'), null, false);
 			});
 
 			if (initialBranchesLocallyConfigured) {
 				document.getElementById('clearInitialBranches')!.addEventListener('click', () => {
-					dialog.showConfirmation('确定要清除在 Git Graph 视图中加载此仓库时最初显示的分支配置吗？', '是的，清除', () => {
+					dialog.showConfirmation(t('确定要清除在 Git Graph 视图中加载此仓库时最初显示的分支配置吗？'), t('是的，清除'), () => {
 						if (this.currentRepo === null) return;
 						this.view.saveRepoStateValue(this.currentRepo, 'onRepoLoadShowCheckedOutBranch', GG.BooleanOverride.Default);
 						this.view.saveRepoStateValue(this.currentRepo, 'onRepoLoadShowSpecificBranches', null);
@@ -349,11 +350,11 @@ export class SettingsWidget {
 				document.getElementById('editUserDetails')!.addEventListener('click', () => {
 					if (this.config === null) return;
 					const userName = this.config.user.name, userEmail = this.config.user.email;
-					dialog.showForm('设置由 Git 用于记录提交对象中作者与提交者的用户名和邮箱：', [
-						{ type: DialogInputType.Text, name: '用户名', default: userName.local ?? userName.global ?? '', placeholder: null },
-						{ type: DialogInputType.Text, name: '用户邮箱', default: userEmail.local ?? userEmail.global ?? '', placeholder: null },
-						{ type: DialogInputType.Checkbox, name: '全局使用', value: userName.local === null && userEmail.local === null, info: '对所有 Git 仓库全局使用该“用户名”和“用户邮箱”（可按仓库覆盖）。' }
-					], '设置用户信息', (values) => {
+					dialog.showForm(t('设置由 Git 用于记录提交对象中作者与提交者的用户名和邮箱：'), [
+						{ type: DialogInputType.Text, name: t('用户名'), default: userName.local ?? userName.global ?? '', placeholder: null },
+						{ type: DialogInputType.Text, name: t('用户邮箱'), default: userEmail.local ?? userEmail.global ?? '', placeholder: null },
+						{ type: DialogInputType.Checkbox, name: t('全局使用'), value: userName.local === null && userEmail.local === null, info: t('对所有 Git 仓库全局使用该“用户名”和“用户邮箱”（可按仓库覆盖）。') }
+					], t('设置用户信息'), (values) => {
 						if (this.currentRepo === null) return;
 						const useGlobally = <boolean>values[2];
 						runAction({
@@ -364,7 +365,7 @@ export class SettingsWidget {
 							location: useGlobally ? GG.GitConfigLocation.Global : GG.GitConfigLocation.Local,
 							deleteLocalName: useGlobally && userName.local !== null,
 							deleteLocalEmail: useGlobally && userEmail.local !== null
-						}, '正在设置用户信息');
+						}, t('正在设置用户信息'));
 					}, null);
 				});
 
@@ -373,7 +374,7 @@ export class SettingsWidget {
 						if (this.config === null) return;
 						const userName = this.config.user.name, userEmail = this.config.user.email;
 						const isGlobal = userName.local === null && userEmail.local === null;
-						dialog.showConfirmation('确定要移除<b>' + (isGlobal ? '全局' : '本地') + '配置的</b>用户名和邮箱吗？它们由 Git 用于记录提交对象中的作者与提交者。', '是的，移除', () => {
+						dialog.showConfirmation(t('确定要移除<b>{0}配置的</b>用户名和邮箱吗？它们由 Git 用于记录提交对象中的作者与提交者。', [isGlobal ? t('全局') : t('本地')]), t('是的，移除'), () => {
 							if (this.currentRepo === null) return;
 							runAction({
 								command: 'deleteUserDetails',
@@ -381,64 +382,64 @@ export class SettingsWidget {
 								name: (isGlobal ? userName.global : userName.local) !== null,
 								email: (isGlobal ? userEmail.global : userEmail.local) !== null,
 								location: isGlobal ? GG.GitConfigLocation.Global : GG.GitConfigLocation.Local
-							}, '正在移除用户信息');
+							}, t('正在移除用户信息'));
 						}, null);
 					});
 				}
 
-				const pushUrlPlaceholder = '留空则使用拉取 URL';
+				const pushUrlPlaceholder = t('留空则使用拉取 URL');
 				document.getElementById('settingsAddRemote')!.addEventListener('click', () => {
-					dialog.showForm('向此仓库添加一个新的远程：', [
-						{ type: DialogInputType.Text, name: '名称', default: '', placeholder: null },
-						{ type: DialogInputType.Text, name: '拉取 URL', default: '', placeholder: null },
-						{ type: DialogInputType.Text, name: '推送 URL', default: '', placeholder: pushUrlPlaceholder },
-						{ type: DialogInputType.Checkbox, name: '立即拉取', value: true }
-					], '添加远程', (values) => {
+					dialog.showForm(t('向此仓库添加一个新的远程：'), [
+						{ type: DialogInputType.Text, name: t('名称'), default: '', placeholder: null },
+						{ type: DialogInputType.Text, name: t('拉取 URL'), default: '', placeholder: null },
+						{ type: DialogInputType.Text, name: t('推送 URL'), default: '', placeholder: pushUrlPlaceholder },
+						{ type: DialogInputType.Checkbox, name: t('立即拉取'), value: true }
+					], t('添加远程'), (values) => {
 						if (this.currentRepo === null) return;
-						runAction({ command: 'addRemote', repo: this.currentRepo, name: <string>values[0], url: <string>values[1], pushUrl: <string>values[2] !== '' ? <string>values[2] : null, fetch: <boolean>values[3] }, '正在添加远程');
+						runAction({ command: 'addRemote', repo: this.currentRepo, name: <string>values[0], url: <string>values[1], pushUrl: <string>values[2] !== '' ? <string>values[2] : null, fetch: <boolean>values[3] }, t('正在添加远程'));
 					}, { type: TargetType.Repo });
 				});
 
 				addListenerToClass('editRemote', 'click', (e) => {
 					const remote = this.getRemoteForBtnEvent(e);
 					if (remote === null) return;
-					dialog.showForm('编辑远程 <b><i>' + escapeHtml(remote.name) + '</i></b>：', [
-						{ type: DialogInputType.Text, name: '名称', default: remote.name, placeholder: null },
-						{ type: DialogInputType.Text, name: '拉取 URL', default: remote.url !== null ? remote.url : '', placeholder: null },
-						{ type: DialogInputType.Text, name: '推送 URL', default: remote.pushUrl !== null ? remote.pushUrl : '', placeholder: pushUrlPlaceholder }
-					], '保存更改', (values) => {
+					dialog.showForm(t('编辑远程 <b><i>{0}</i></b>：', [escapeHtml(remote.name)]), [
+						{ type: DialogInputType.Text, name: t('名称'), default: remote.name, placeholder: null },
+						{ type: DialogInputType.Text, name: t('拉取 URL'), default: remote.url !== null ? remote.url : '', placeholder: null },
+						{ type: DialogInputType.Text, name: t('推送 URL'), default: remote.pushUrl !== null ? remote.pushUrl : '', placeholder: pushUrlPlaceholder }
+					], t('保存更改'), (values) => {
 						if (this.currentRepo === null) return;
-						runAction({ command: 'editRemote', repo: this.currentRepo, nameOld: remote.name, nameNew: <string>values[0], urlOld: remote.url, urlNew: <string>values[1] !== '' ? <string>values[1] : null, pushUrlOld: remote.pushUrl, pushUrlNew: <string>values[2] !== '' ? <string>values[2] : null }, '正在保存远程更改');
+						runAction({ command: 'editRemote', repo: this.currentRepo, nameOld: remote.name, nameNew: <string>values[0], urlOld: remote.url, urlNew: <string>values[1] !== '' ? <string>values[1] : null, pushUrlOld: remote.pushUrl, pushUrlNew: <string>values[2] !== '' ? <string>values[2] : null }, t('正在保存远程更改'));
 					}, { type: TargetType.Repo });
 				});
 
 				addListenerToClass('deleteRemote', 'click', (e) => {
 					const remote = this.getRemoteForBtnEvent(e);
 					if (remote === null) return;
-					dialog.showConfirmation('确定要删除远程 <b><i>' + escapeHtml(remote.name) + '</i></b> 吗？', '是的，删除', () => {
+					dialog.showConfirmation(t('确定要删除远程 <b><i>{0}</i></b> 吗？', [escapeHtml(remote.name)]), t('是的，删除'), () => {
 						if (this.currentRepo === null) return;
-						runAction({ command: 'deleteRemote', repo: this.currentRepo, name: remote.name }, '正在删除远程');
+						runAction({ command: 'deleteRemote', repo: this.currentRepo, name: remote.name }, t('正在删除远程'));
 					}, { type: TargetType.Repo });
 				});
 
 				addListenerToClass('fetchRemote', 'click', (e) => {
 					const remote = this.getRemoteForBtnEvent(e);
 					if (remote === null) return;
-					dialog.showForm('确定要从远程 <b><i>' + escapeHtml(remote.name) + '</i></b> 拉取吗？', [
-						{ type: DialogInputType.Checkbox, name: '修剪', value: initialState.config.dialogDefaults.fetchRemote.prune, info: '拉取前，移除远程上已不存在的远程跟踪引用。' },
-						{ type: DialogInputType.Checkbox, name: '修剪标签', value: initialState.config.dialogDefaults.fetchRemote.pruneTags, info: '拉取前，移除远程上已不存在的本地标签。需要 Git >= 2.17.0，且已启用“修剪”。' }
-					], '是的，拉取', (values) => {
+					dialog.showForm(t('确定要从远程 <b><i>{0}</i></b> 拉取吗？', [escapeHtml(remote.name)]), [
+						{ type: DialogInputType.Checkbox, name: t('修剪'), value: initialState.config.dialogDefaults.fetchRemote.prune, info: t('拉取前，移除远程上已不存在的远程跟踪引用。') },
+						{ type: DialogInputType.Checkbox, name: t('修剪标签'), value: initialState.config.dialogDefaults.fetchRemote.pruneTags, info: t('拉取前，移除远程上已不存在的本地标签。需要 Git >= 2.17.0，且已启用“修剪”。') }
+					], t('是的，拉取'), (values) => {
 						if (this.currentRepo === null) return;
-						runAction({ command: 'fetch', repo: this.currentRepo, name: remote.name, prune: <boolean>values[0], pruneTags: <boolean>values[1] }, '正在从远程拉取');
+						runAction({ command: 'fetch', repo: this.currentRepo, name: remote.name, prune: <boolean>values[0], pruneTags: <boolean>values[1] }, t('正在从远程拉取'));
 					}, { type: TargetType.Repo });
 				});
 
 				addListenerToClass('pruneRemote', 'click', (e) => {
 					const remote = this.getRemoteForBtnEvent(e);
 					if (remote === null) return;
-					dialog.showConfirmation('确定要修剪远程 <b><i>' + escapeHtml(remote.name) + '</i></b> 上已不存在的远程跟踪引用吗？', '是的，修剪', () => {
+					dialog.showConfirmation(t('确定要修剪远程 <b><i>{0}</i></b> 上已不存在的远程跟踪引用吗？', [escapeHtml(remote.name)]), t('是的，修剪'), () => {
 						if (this.currentRepo === null) return;
-						runAction({ command: 'pruneRemote', repo: this.currentRepo, name: remote.name }, '正在修剪远程');
+						runAction({ command: 'pruneRemote', repo: this.currentRepo, name: remote.name }, t('正在修剪远程'));
 					}, { type: TargetType.Repo });
 				});
 
@@ -447,7 +448,7 @@ export class SettingsWidget {
 					const source = <HTMLElement>(<Element>e.target).closest('.hideRemoteBtn')!;
 					const remote = this.config.remotes[parseInt(source.dataset.index!)].name;
 					const hideRemote = !this.repo.hideRemotes.includes(remote);
-					source.title = hideRemote ? '点击以显示此远程的分支。' : '点击以隐藏此远程的分支。';
+					source.title = hideRemote ? t('点击以显示此远程的分支。') : t('点击以隐藏此远程的分支。');
 					source.innerHTML = hideRemote ? SVG_ICONS.eyeClosed : SVG_ICONS.eyeOpen;
 					if (hideRemote) {
 						this.repo.hideRemotes.push(remote);
@@ -473,7 +474,7 @@ export class SettingsWidget {
 				document.getElementById('removeIssueLinking')!.addEventListener('click', () => {
 					if (this.repo === null) return;
 					const locallyConfigured = this.repo.issueLinkingConfig !== null;
-					dialog.showConfirmation('确定要移除' + (locallyConfigured ? (globalState.issueLinkingConfig !== null ? '<b>本地配置的</b>' : '') + '此仓库的议题链接' : 'Git Graph 中<b>全局配置的</b>议题链接') + '吗？', '是的，移除', () => {
+					dialog.showConfirmation(t('确定要移除{0}吗？', [locallyConfigured ? (globalState.issueLinkingConfig !== null ? t('<b>本地配置的</b>') : '') + t('此仓库的议题链接') : t('Git Graph 中<b>全局配置的</b>议题链接')]), t('是的，移除'), () => {
 						this.setIssueLinkingConfig(null, !locallyConfigured);
 					}, null);
 				});
@@ -484,7 +485,7 @@ export class SettingsWidget {
 					if (this.repo === null || this.config === null) return;
 
 					if (this.config.remotes.length === 0) {
-						dialog.showError('无法配置“创建 Pull Request”集成', '配置“创建 Pull Request”集成要求仓库至少有一个远程。当前仓库中没有任何远程。', null, null);
+						dialog.showError(t('无法配置“创建 Pull Request”集成'), t('配置“创建 Pull Request”集成要求仓库至少有一个远程。当前仓库中没有任何远程。'), null, null);
 						return;
 					}
 
@@ -518,7 +519,7 @@ export class SettingsWidget {
 
 				if (this.repo.pullRequestConfig !== null) {
 					document.getElementById('removePullRequestIntegration')!.addEventListener('click', () => {
-						dialog.showConfirmation('确定要移除已配置的“创建 Pull Request”集成吗？', '是的，移除', () => {
+						dialog.showConfirmation(t('确定要移除已配置的“创建 Pull Request”集成吗？'), t('是的，移除'), () => {
 							this.setPullRequestConfig(null);
 						}, null);
 					});
@@ -526,15 +527,15 @@ export class SettingsWidget {
 			}
 
 			document.getElementById('exportRepositoryConfig')!.addEventListener('click', () => {
-				dialog.showConfirmation('导出 Git Graph 仓库配置会生成一个可提交到此仓库的文件，让在此仓库中协作的其他人能够使用相同的配置。', '是的，导出', () => {
+				dialog.showConfirmation(t('导出 Git Graph 仓库配置会生成一个可提交到此仓库的文件，让在此仓库中协作的其他人能够使用相同的配置。'), t('是的，导出'), () => {
 					if (this.currentRepo === null) return;
-					runAction({ command: 'exportRepoConfig', repo: this.currentRepo }, '正在导出仓库配置');
+					runAction({ command: 'exportRepoConfig', repo: this.currentRepo }, t('正在导出仓库配置'));
 				}, null);
 			});
 		}
 
 		alterClass(this.widgetElem, CLASS_LOADING, this.loading);
-		this.loadingElem.innerHTML = this.loading ? '<span>' + SVG_ICONS.loading + '加载中…</span>' : '';
+		this.loadingElem.innerHTML = this.loading ? '<span>' + SVG_ICONS.loading + t('加载中…') + '</span>' : '';
 		this.widgetElem.scrollTop = this.scrollTop;
 		this.loadingElem.style.top = (this.scrollTop + (this.widgetElem.clientHeight / 2) - 12) + 'px';
 	}
@@ -581,27 +582,27 @@ export class SettingsWidget {
 	 * @param isEdit Is the dialog editing an existing issue linking configuration.
 	 */
 	private showIssueLinkingDialog(defaultIssueRegex: string | null, defaultIssueUrl: string | null, defaultUseGlobally: boolean, isEdit: boolean) {
-		let html = '<b>' + (isEdit ? '编辑此仓库的议题链接' : '为此仓库添加议题链接') + '</b>';
-		html += '<p style="font-size:12px; margin:6px 0;">下面的示例把提交消息中的 <b>#123</b> 链接到 <b>https://github.com/mhutchie/repo/issues/123</b>：</p>';
-		html += '<table style="display:inline-table; width:360px; text-align:left; font-size:12px; margin-bottom:2px;"><tr><td>议题正则：</td><td>#(\\d+)</td></tr><tr><td>议题 URL：</td><td>https://github.com/mhutchie/repo/issues/$1</td></tr></tbody></table>';
+		let html = '<b>' + (isEdit ? t('编辑此仓库的议题链接') : t('为此仓库添加议题链接')) + '</b>';
+		html += '<p style="font-size:12px; margin:6px 0;">' + t('下面的示例把提交消息中的 <b>#123</b> 链接到 <b>https://github.com/mhutchie/repo/issues/123</b>：') + '</p>';
+		html += '<table style="display:inline-table; width:360px; text-align:left; font-size:12px; margin-bottom:2px;"><tr><td>' + t('议题正则：') + '</td><td>#(\\d+)</td></tr><tr><td>' + t('议题 URL：') + '</td><td>https://github.com/mhutchie/repo/issues/$1</td></tr></tbody></table>';
 
 		if (!isEdit && defaultIssueRegex === null && defaultIssueUrl === null) {
 			defaultIssueRegex = SettingsWidget.autoDetectIssueRegex(this.view.getCommits());
 			if (defaultIssueRegex !== null) {
-				html += '<p style="font-size:12px"><i>预填的议题正则是在此仓库的提交消息中检测到的。请检查并在必要时修正。</i></p>';
+				html += '<p style="font-size:12px"><i>' + t('预填的议题正则是在此仓库的提交消息中检测到的。请检查并在必要时修正。') + '</i></p>';
 			}
 		}
 
 		dialog.showForm(html, [
-			{ type: DialogInputType.Text, name: '议题正则', default: defaultIssueRegex !== null ? defaultIssueRegex : '', placeholder: null, info: '一个能匹配你的议题编号的正则表达式，包含一个或多个将被替换进“议题 URL”的捕获组 ( )。' },
-			{ type: DialogInputType.Text, name: '议题 URL', default: defaultIssueUrl !== null ? defaultIssueUrl : '', placeholder: null, info: '议题在你的议题跟踪系统中的 URL，使用占位符（$1、$2 等）替换“议题正则”中捕获 ( ) 的分组。' },
-			{ type: DialogInputType.Checkbox, name: '全局使用', value: defaultUseGlobally, info: '默认对所有仓库使用该“议题正则”和“议题 URL”（可按仓库覆盖）。注意：只有当相同的议题链接适用于你的大多数仓库时（例如使用 JIRA 或 Pivotal Tracker），才适合启用“全局使用”。' }
-		], '保存', (values) => {
+			{ type: DialogInputType.Text, name: t('议题正则'), default: defaultIssueRegex !== null ? defaultIssueRegex : '', placeholder: null, info: t('一个能匹配你的议题编号的正则表达式，包含一个或多个将被替换进“议题 URL”的捕获组 ( )。') },
+			{ type: DialogInputType.Text, name: t('议题 URL'), default: defaultIssueUrl !== null ? defaultIssueUrl : '', placeholder: null, info: t('议题在你的议题跟踪系统中的 URL，使用占位符（$1、$2 等）替换“议题正则”中捕获 ( ) 的分组。') },
+			{ type: DialogInputType.Checkbox, name: t('全局使用'), value: defaultUseGlobally, info: t('默认对所有仓库使用该“议题正则”和“议题 URL”（可按仓库覆盖）。注意：只有当相同的议题链接适用于你的大多数仓库时（例如使用 JIRA 或 Pivotal Tracker），才适合启用“全局使用”。') }
+		], t('保存'), (values) => {
 			let issueRegex = (<string>values[0]).trim(), issueUrl = (<string>values[1]).trim(), useGlobally = <boolean>values[2];
 			let regExpParseError = null;
 			try {
 				if (issueRegex.indexOf('(') === -1 || issueRegex.indexOf(')') === -1) {
-					regExpParseError = '该正则表达式不包含捕获组 ( )。';
+					regExpParseError = t('该正则表达式不包含捕获组 ( )。');
 				} else if (new RegExp(issueRegex, 'gu')) {
 					regExpParseError = null;
 				}
@@ -609,17 +610,17 @@ export class SettingsWidget {
 				regExpParseError = e instanceof Error ? e.message : String(e);
 			}
 			if (regExpParseError !== null) {
-				dialog.showError('无效的议题正则', regExpParseError, '返回', () => {
+				dialog.showError(t('无效的议题正则'), regExpParseError, t('返回'), () => {
 					this.showIssueLinkingDialog(issueRegex, issueUrl, useGlobally, isEdit);
 				});
 			} else if (!(/\$([1-9][0-9]*)/.test(issueUrl))) {
-				dialog.showError('无效的议题 URL', '议题 URL 中没有包含任何占位符（$1、$2 等）来替换议题正则中捕获的议题编号部分。', '返回', () => {
+				dialog.showError(t('无效的议题 URL'), t('议题 URL 中没有包含任何占位符（$1、$2 等）来替换议题正则中捕获的议题编号部分。'), t('返回'), () => {
 					this.showIssueLinkingDialog(issueRegex, issueUrl, useGlobally, isEdit);
 				});
 			} else {
 				this.setIssueLinkingConfig({ issue: issueRegex, url: issueUrl }, useGlobally);
 			}
-		}, null, '取消', null, false);
+		}, null, t('取消'), null, false);
 	}
 
 	/**
@@ -664,25 +665,25 @@ export class SettingsWidget {
 
 		let sourceRemoteOptions = this.config.remotes.map((remote, index) => ({ name: remote.name, value: index.toString() }));
 		let destRemoteOptions = sourceRemoteOptions.map((option) => option);
-		destRemoteOptions.push({ name: '非远程', value: '-1' });
+		destRemoteOptions.push({ name: t('非远程'), value: '-1' });
 
-		dialog.showForm('配置“创建 Pull Request”集成（第&nbsp;1/2 步）', [
+		dialog.showForm(t('配置“创建 Pull Request”集成（第&nbsp;1/2 步）'), [
 			{
-				type: DialogInputType.Select, name: '提供方',
+				type: DialogInputType.Select, name: t('提供方'),
 				options: providerOptions, default: defaultProvider,
-				info: '除内置的公共托管 Pull Request 提供方外，还支持配置自定义提供方（例如用于私有托管的 Pull Request 提供方）。'
+				info: t('除内置的公共托管 Pull Request 提供方外，还支持配置自定义提供方（例如用于私有托管的 Pull Request 提供方）。')
 			},
 			{
-				type: DialogInputType.Select, name: '源远程',
+				type: DialogInputType.Select, name: t('源远程'),
 				options: sourceRemoteOptions, default: sourceRemoteIndex.toString(),
-				info: '对应 Pull Request 源的远程。'
+				info: t('对应 Pull Request 源的远程。')
 			},
 			{
-				type: DialogInputType.Select, name: '目标远程',
+				type: DialogInputType.Select, name: t('目标远程'),
 				options: destRemoteOptions, default: destRemoteIndex.toString(),
-				info: '对应 Pull Request 目标（目标分支所在）的远程。'
+				info: t('对应 Pull Request 目标（目标分支所在）的远程。')
 			}
-		], '下一步', (values) => {
+		], t('下一步'), (values) => {
 			if (this.config === null) return;
 
 			let newProvider = <GG.PullRequestProvider>parseInt(<string>values[0]);
@@ -757,7 +758,7 @@ export class SettingsWidget {
 				.filter((branch) => branch.startsWith('remotes/' + config.destRemote + '/') && branch !== ('remotes/' + config.destRemote + '/HEAD'))
 				.map((branch) => branch.substring(config.destRemote!.length + 9))
 			: [];
-		const destBranchInfo = '作为 Pull Request 目标的分支名称。';
+		const destBranchInfo = t('作为 Pull Request 目标的分支名称。');
 
 		const updateConfigWithFormValues = (values: DialogInputValue[]) => {
 			const hostRootUri = <string>values[0];
@@ -774,30 +775,30 @@ export class SettingsWidget {
 		};
 
 		const inputs: DialogInput[] = [
-			{ type: DialogInputType.Text, name: '主机根 URL', default: config.hostRootUrl, placeholder: null, info: 'Pull Request 提供方的主机根 URL（例如 https://github.com）。' },
-			{ type: DialogInputType.Text, name: '源所有者', default: config.sourceOwner, placeholder: null, info: '作为 Pull Request 源的仓库的所有者。' },
-			{ type: DialogInputType.Text, name: '源仓库', default: config.sourceRepo, placeholder: null, info: '作为 Pull Request 源的仓库名称。' },
-			{ type: DialogInputType.Text, name: '目标所有者', default: config.destOwner, placeholder: null, info: '作为 Pull Request 目标（目标分支所在）的仓库的所有者。' },
-			{ type: DialogInputType.Text, name: '目标仓库', default: config.destRepo, placeholder: null, info: '作为 Pull Request 目标（目标分支所在）的仓库名称。' }
+			{ type: DialogInputType.Text, name: t('主机根 URL'), default: config.hostRootUrl, placeholder: null, info: t('Pull Request 提供方的主机根 URL（例如 https://github.com）。') },
+			{ type: DialogInputType.Text, name: t('源所有者'), default: config.sourceOwner, placeholder: null, info: t('作为 Pull Request 源的仓库的所有者。') },
+			{ type: DialogInputType.Text, name: t('源仓库'), default: config.sourceRepo, placeholder: null, info: t('作为 Pull Request 源的仓库名称。') },
+			{ type: DialogInputType.Text, name: t('目标所有者'), default: config.destOwner, placeholder: null, info: t('作为 Pull Request 目标（目标分支所在）的仓库的所有者。') },
+			{ type: DialogInputType.Text, name: t('目标仓库'), default: config.destRepo, placeholder: null, info: t('作为 Pull Request 目标（目标分支所在）的仓库名称。') }
 		];
 		if (config.provider === GG.PullRequestProvider.GitLab) {
-			inputs.push({ type: DialogInputType.Text, name: '目标项目 ID', default: config.destProjectId, placeholder: null, info: 'Pull Request 目标（目标分支所在）的 GitLab 项目 ID。留空则使用在 GitLab 中配置的默认目标。' });
+			inputs.push({ type: DialogInputType.Text, name: t('目标项目 ID'), default: config.destProjectId, placeholder: null, info: t('Pull Request 目标（目标分支所在）的 GitLab 项目 ID。留空则使用在 GitLab 中配置的默认目标。') });
 		}
 		inputs.push(config.destRemote === null || destBranches.length === 0
-			? { type: DialogInputType.Text, name: '目标分支', default: config.destBranch, placeholder: null, info: destBranchInfo }
+			? { type: DialogInputType.Text, name: t('目标分支'), default: config.destBranch, placeholder: null, info: destBranchInfo }
 			: {
 				type: DialogInputType.Select,
-				name: '目标分支',
+				name: t('目标分支'),
 				options: destBranches.map((branch, index) => ({ name: branch, value: index.toString() })),
 				default: destBranches.includes(config.destBranch) ? destBranches.indexOf(config.destBranch).toString() : '0',
 				info: destBranchInfo
 			}
 		);
 
-		dialog.showForm('配置“创建 Pull Request”集成（第&nbsp;2/2 步）', inputs, '保存配置', (values) => {
+		dialog.showForm(t('配置“创建 Pull Request”集成（第&nbsp;2/2 步）'), inputs, t('保存配置'), (values) => {
 			updateConfigWithFormValues(values);
 			this.setPullRequestConfig(config);
-		}, { type: TargetType.Repo }, '上一步', (values) => {
+		}, { type: TargetType.Repo }, t('上一步'), (values) => {
 			updateConfigWithFormValues(values);
 			this.showCreatePullRequestIntegrationDialog1(config);
 		});

@@ -1,6 +1,7 @@
 /* Orca 插件移植:原为 VS Code WebView 全局脚本,现改为 ESM 模块;与 worker 的通信经 bridge.ts 转发。 */
 import * as GG from '../src/types';
 import { sendMessage as bridgeSendMessage } from './bridge';
+import { getLocale, t } from './i18n';
 import { contextMenu } from './view';
 
 /* Constants */
@@ -46,17 +47,17 @@ const SVG_ICONS = {
 	review: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill-rule="evenodd" d="m4,4.7 -4,7.3 4,7.3 2.5,0 -4,-7.3 4,-7.3zM11.5,6C9,5.5 6.6,7.1 6.1,9.6c-0.5,2.6 1.1,5 3.6,5.5 1,0.2 1.8,0.1 2.7,-0.3l2.5,3.3c0.1,0.1 0.3,0.2 0.5,0.3 0.2,0 0.4,0 0.6,-0.1 0.3,-0.2 0.4,-0.4 0.4,-0.6 0,-0.2 0,-0.4 -0.1,-0.6 0,-0.2 -2.4,-3.3 -2.4,-3.3 0.7,-0.6 1,-1.5 1.3,-2.4C15.7,8.9 14,6.5 11.5,6zm8.5,-1.3 -2.5,0 4,7.3 -4.2,7.3 2.5,0L24,12zm-8.8,3c1.6,0.3 2.6,1.8 2.3,3.4 -0.3,1.6 -1.8,2.6 -3.4,2.3C8.5,13 7.4,11.6 7.8,10 8,8.4 9.6,7.3 11.2,7.7z"/></svg>'
 };
 
-const GIT_FILE_CHANGE_TYPES = { 'A': '新增', 'M': '修改', 'D': '删除', 'R': '重命名', 'U': '未跟踪' };
+const GIT_FILE_CHANGE_TYPES = { 'A': t('新增'), 'M': t('修改'), 'D': t('删除'), 'R': t('重命名'), 'U': t('未跟踪') };
 const GIT_SIGNATURE_STATUS_DESCRIPTIONS = {
-	'G': '有效签名',
-	'U': '未知有效性的良好签名',
-	'X': '已过期的良好签名',
-	'Y': '过期密钥的良好签名',
-	'R': '已吊销密钥的良好签名',
-	'E': '无法校验签名',
-	'B': '无效签名'
+	'G': t('有效签名'),
+	'U': t('未知有效性的良好签名'),
+	'X': t('已过期的良好签名'),
+	'Y': t('过期密钥的良好签名'),
+	'R': t('已吊销密钥的良好签名'),
+	'E': t('无法校验签名'),
+	'B': t('无效签名')
 };
-const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+const MONTHS = [t('1月'), t('2月'), t('3月'), t('4月'), t('5月'), t('6月'), t('7月'), t('8月'), t('9月'), t('10月'), t('11月'), t('12月')];
 const REF_INVALID_REGEX = /^[-\/].*|[\\" ><~^:?*[]|\.\.|\/\/|\/\.|@{|[.\/]$|\.lock$|^@$/g;
 
 const HTML_ESCAPES: { [key: string]: string } = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#x27;', '/': '&#x2F;' };
@@ -256,7 +257,7 @@ function unescapeHtml(str: string) {
 function formatCommaSeparatedList(items: string[]) {
 	let str = '';
 	for (let i = 0; i < items.length; i++) {
-		str += (i > 0 ? (i < items.length - 1 ? '、' : ' 和 ') : '') + items[i];
+		str += (i > 0 ? (i < items.length - 1 ? t('、') : t(' 和 ')) : '') + items[i];
 	}
 	return str;
 }
@@ -270,7 +271,9 @@ function formatShortDate(unixTimestamp: number) {
 	const date = new Date(unixTimestamp * 1000), format = initialState.config.dateFormat;
 	let dateStr = format.iso
 		? date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate())
-		: date.getFullYear() + '年' + MONTHS[date.getMonth()] + date.getDate() + '日';
+		: getLocale() === 'zh'
+			? date.getFullYear() + t('年') + MONTHS[date.getMonth()] + date.getDate() + t('日')
+			: MONTHS[date.getMonth()] + ' ' + date.getDate() + ', ' + date.getFullYear();
 	let hourMinsStr = pad2(date.getHours()) + ':' + pad2(date.getMinutes());
 	let formatted;
 
@@ -281,28 +284,28 @@ function formatShortDate(unixTimestamp: number) {
 	} else {
 		let diff = Math.round((new Date()).getTime() / 1000) - unixTimestamp, unit;
 		if (diff < 60) {
-			unit = '秒';
+			unit = t('秒');
 		} else if (diff < 3600) {
-			unit = '分钟';
+			unit = t('分钟');
 			diff /= 60;
 		} else if (diff < 86400) {
-			unit = '小时';
+			unit = t('小时');
 			diff /= 3600;
 		} else if (diff < 604800) {
-			unit = '天';
+			unit = t('天');
 			diff /= 86400;
 		} else if (diff < 2629800) {
-			unit = '周';
+			unit = t('周');
 			diff /= 604800;
 		} else if (diff < 31557600) {
-			unit = '个月';
+			unit = t('个月');
 			diff /= 2629800;
 		} else {
-			unit = '年';
+			unit = t('年');
 			diff /= 31557600;
 		}
 		diff = Math.round(diff);
-		formatted = diff <= 0 ? '刚刚' : diff + ' ' + unit + '前';
+		formatted = diff <= 0 ? t('刚刚') : (getLocale() === 'zh' ? diff + ' ' + unit + '前' : unit + ' ago');
 	}
 	return {
 		title: dateStr + ' ' + hourMinsStr + ':' + pad2(date.getSeconds()),
@@ -323,7 +326,9 @@ function formatLongDate(unixTimestamp: number) {
 		let timezone = timezoneOffset === 0 ? 'Z' : ' ' + (timezoneOffset < 0 ? '+' : '-') + pad2(Math.floor(absoluteTimezoneOffset / 60)) + pad2(absoluteTimezoneOffset % 60);
 		return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds()) + timezone;
 	} else {
-		return date.getFullYear() + '年' + MONTHS[date.getMonth()] + date.getDate() + '日 ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
+		return getLocale() === 'zh'
+			? date.getFullYear() + t('年') + MONTHS[date.getMonth()] + date.getDate() + t('日') + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds())
+			: MONTHS[date.getMonth()] + ' ' + date.getDate() + ', ' + date.getFullYear() + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
 	}
 }
 

@@ -3,6 +3,7 @@
  * 4. 动态加载视图模块(view.ts,移植自原 web/main.ts)并初始化。
  */
 import { request, getViewState, readWorkspaceContext } from './bridge';
+import { initLocale } from './i18n';
 import type { BootstrapData } from '../src/protocol';
 
 function injectStyles(): void {
@@ -43,6 +44,9 @@ async function bootstrap(): Promise<void> {
 		globalWindow.workspaceState = boot.workspaceState;
 
 		const viewState = await getViewState();
+
+		// 语言:以持久化的全局状态初始化(默认 'en',工作区视图状态不含 locale,直接取 globalState)
+		initLocale((globalState as GG.GitGraphViewGlobalState).locale ?? 'en');
 
 		// 页签标题由 view.ts 的 loadRepo 流程设置为仓库名(此处不 import utils,避免 ESM 循环引用)
 		const { init } = await import('./view');

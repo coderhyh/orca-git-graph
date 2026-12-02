@@ -864,6 +864,26 @@ body.tagLabelsRightAligned .gitRef.tag{
 	-webkit-user-select:none;
 	user-select:none;
 }
+#localeBtn{
+	position:absolute;
+	top:50%;
+	right:130px;
+	width:20px;
+	height:20px;
+	margin-top:-10px;
+	line-height:20px;
+	text-align:center;
+	font-size:11px;
+	font-weight:600;
+	color:var(--orca-foreground);
+	opacity:0.8;
+	cursor:pointer;
+	-webkit-user-select:none;
+	user-select:none;
+}
+#localeBtn:hover{
+	opacity:1;
+}
 #findBtn{
 	right:100px;
 }

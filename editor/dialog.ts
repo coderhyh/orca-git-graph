@@ -1,4 +1,5 @@
 import { TargetType } from './globalEnums';
+import { t } from './i18n';
 import {
 	addListenerToCollectionElems,
 	alterClass,
@@ -117,7 +118,7 @@ class Dialog {
 	 * @param target The target that the dialog was triggered on.
 	 */
 	public showConfirmation(message: string, actionName: string, actioned: () => void, target: DialogTarget | null) {
-		this.show(DialogType.Form, message, actionName, '取消', () => {
+		this.show(DialogType.Form, message, actionName, t('取消'), () => {
 			this.close();
 			actioned();
 		}, null, target);
@@ -212,7 +213,7 @@ class Dialog {
 	 * @param secondaryActioned An optional callback to be invoked when the secondary action is selected by the user.
 	 * @param includeLineBreak Should a line break be added between the message and form inputs.
 	 */
-	public showForm(message: string, inputs: ReadonlyArray<DialogInput>, actionName: string, actioned: (values: DialogInputValue[]) => void, target: DialogTarget | null, secondaryActionName: string = '取消', secondaryActioned: ((values: DialogInputValue[]) => void) | null = null, includeLineBreak: boolean = true) {
+	public showForm(message: string, inputs: ReadonlyArray<DialogInput>, actionName: string, actioned: (values: DialogInputValue[]) => void, target: DialogTarget | null, secondaryActionName: string = t('取消'), secondaryActioned: ((values: DialogInputValue[]) => void) | null = null, includeLineBreak: boolean = true) {
 		const multiElement = inputs.length > 1;
 		const multiCheckbox = multiElement && inputs.every((input) => input.type === DialogInputType.Checkbox);
 		const infoColRequired = inputs.some((input) => input.type !== DialogInputType.Checkbox && input.type !== DialogInputType.Radio && input.info);
@@ -296,7 +297,7 @@ class Dialog {
 				const noInput = dialogInput.value === '', invalidInput = dialogInput.value.match(REF_INVALID_REGEX) !== null;
 				alterClass(this.elem, CLASS_DIALOG_NO_INPUT, noInput);
 				if (alterClass(this.elem, CLASS_DIALOG_INPUT_INVALID, !noInput && invalidInput)) {
-					dialogAction.title = invalidInput ? '无法' + actionName + ',输入中包含一个或多个无效字符。' : '';
+					dialogAction.title = invalidInput ? t('无法{0}，输入中包含一个或多个无效字符。', [actionName]) : '';
 				}
 			});
 		}
@@ -312,7 +313,7 @@ class Dialog {
 	 * @param html The HTML to display in the dialog.
 	 */
 	public showMessage(html: string) {
-		this.show(DialogType.Message, html, null, '关闭', null, null, null);
+		this.show(DialogType.Message, html, null, t('关闭'), null, null, null);
 	}
 
 	/**
@@ -323,7 +324,7 @@ class Dialog {
 	 * @param actioned An optional callback to be invoked when the primary action is triggered.
 	 */
 	public showError(message: string, reason: GG.ErrorInfo, actionName: string | null, actioned: (() => void) | null) {
-		this.show(DialogType.Message, '<span class="dialogAlert">' + SVG_ICONS.alert + '错误:' + message + '</span>' + (reason !== null ? '<br><span class="messageContent errorContent">' + escapeHtml(reason).split('\n').join('<br>') + '</span>' : ''), actionName, '关闭', () => {
+		this.show(DialogType.Message, '<span class="dialogAlert">' + SVG_ICONS.alert + t('错误:') + message + '</span>' + (reason !== null ? '<br><span class="messageContent errorContent">' + escapeHtml(reason).split('\n').join('<br>') + '</span>' : ''), actionName, t('关闭'), () => {
 			this.close();
 			if (actioned !== null) actioned();
 		}, null, null);
@@ -334,7 +335,7 @@ class Dialog {
 	 * @param action A short name that identifies the action that is running.
 	 */
 	public showActionRunning(action: string) {
-		this.show(DialogType.ActionRunning, '<span class="actionRunning">' + SVG_ICONS.loading + action + ' ...</span>', null, '关闭', null, null, null);
+		this.show(DialogType.ActionRunning, '<span class="actionRunning">' + SVG_ICONS.loading + action + ' ...</span>', null, t('关闭'), null, null, null);
 	}
 
 	/**
@@ -712,7 +713,7 @@ class CustomSelect {
 	 */
 	private renderCurrentValue() {
 		if (this.currentElem === null) return;
-		const value = formatCommaSeparatedList(this.data.options.filter((_, index) => this.selected[index]).map((option) => option.name)) || '无';
+		const value = formatCommaSeparatedList(this.data.options.filter((_, index) => this.selected[index]).map((option) => option.name)) || t('无');
 		this.currentElem.title = value;
 		this.currentElem.innerHTML = escapeHtml(value);
 	}

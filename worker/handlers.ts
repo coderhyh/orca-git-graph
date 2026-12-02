@@ -7,6 +7,7 @@
  */
 import * as cp from 'child_process';
 import * as fs from 'fs';
+import { initLocale } from '../editor/i18n';
 import type { OrcaWorkerApi } from 'orca/worker';
 import * as path from 'path';
 import { DataSource, GitConfigKey } from '../src/git/dataSource';
@@ -40,6 +41,9 @@ import {
 	setRepoState,
 	setWorkspaceViewState
 } from './storage';
+
+/* 供 worker/main.ts 使用(worker 侧 i18n 初始化需要读取持久化的语言偏好) */
+export { getGlobalViewState } from './storage';
 
 /* 模块级状态 */
 
@@ -275,6 +279,11 @@ function openPullRequestUrl(config: GG.PullRequestConfig, sourceOwner: string, s
  * 组装 frame 启动所需的初始数据(对应原 getHtmlForWebview 中的 initialState/globalState/workspaceState)。
  */
 export async function getBootstrap(orca: OrcaWorkerApi, input?: { workspaceId?: unknown }): Promise<BootstrapData> {
+	// 在此同步点初始化 worker 侧语言(getBootstrap 是每个页签打开的必经首请求,先于一切文案生成,
+	// 避免 activate 的异步初始化与首个 loadCommits 竞态导致 worker 侧文案(如"未提交的变更")语言错误)
+	try {
+		initLocale((await getGlobalViewState(orca)).locale ?? 'en');
+	} catch { /* 保持默认 'en' */ }
 	const { repos, repoPathByWorkspaceId } = await listRepos(orca);
 	// 打开 Git Graph 页签的来源 workspace 优先作为默认仓库(来自 frame 的 workspace.readContext)
 	const requestedWorkspaceId = typeof input?.workspaceId === 'string' ? input.workspaceId : null;

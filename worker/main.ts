@@ -3,7 +3,8 @@
  */
 import type { OrcaWorkerApi } from 'orca/worker';
 import type * as GG from '../src/types';
-import { getBootstrap, handleMessage, openGitGraphView, startCommitWatcher } from './handlers';
+import { initLocale } from '../editor/i18n';
+import { getBootstrap, getGlobalViewState, handleMessage, openGitGraphView, startCommitWatcher } from './handlers';
 
 /** worker 支持的命令清单(与 web 端 sendMessage 的命令名一一对应)。 */
 const COMMANDS: readonly string[] = [
@@ -73,4 +74,10 @@ export default function activate(orca: OrcaWorkerApi): void {
 		handleCommand(orca, command, async (input) => handleMessage(orca, input as GG.RequestMessage));
 	}
 	startCommitWatcher(orca);
+	// worker 侧语言初始化(与 frame 同源:globalState.locale),供 dataSource 等共享层生成翻译文案
+	void (async () => {
+		try {
+			initLocale((await getGlobalViewState(orca)).locale ?? 'en');
+		} catch { /* 保持默认 'en' */ }
+	})();
 }

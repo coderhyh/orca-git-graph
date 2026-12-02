@@ -40,6 +40,7 @@ export const DEFAULT_REPO_STATE: GitRepoState = {
 
 const DEFAULT_GLOBAL_VIEW_STATE: GitGraphViewGlobalState = {
 	alwaysAcceptCheckoutCommit: false,
+	locale: 'en',
 	issueLinkingConfig: null,
 	pushTagSkipRemoteCheck: false
 };

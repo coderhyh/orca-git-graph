@@ -1,4 +1,5 @@
 import { GitGraphView, abbrevCommit, findCommitElemWithId, getBranchLabels } from './view';
+import { t } from './i18n';
 import {
 	alterClass,
 	ATTR_ERROR,
@@ -52,7 +53,7 @@ class FindWidget {
 		this.view = view;
 		this.widgetElem = document.createElement('div');
 		this.widgetElem.className = 'findWidget';
-		this.widgetElem.innerHTML = '<input id="findInput" type="text" placeholder="查找" disabled/><span id="findCaseSensitive" class="findModifier" title="区分大小写">Aa</span><span id="findRegex" class="findModifier" title="使用正则表达式">.*</span><span id="findPosition"></span><span id="findPrev" title="上一个匹配 (Shift+Enter)"></span><span id="findNext" title="下一个匹配 (Enter)"></span><span id="findOpenCdv" title="打开当前匹配的提交详情视图"></span><span id="findClose" title="关闭 (Escape)"></span>';
+		this.widgetElem.innerHTML = '<input id="findInput" type="text" placeholder="' + t('查找') + '" disabled/><span id="findCaseSensitive" class="findModifier" title="' + t('区分大小写') + '">Aa</span><span id="findRegex" class="findModifier" title="' + t('使用正则表达式') + '">.*</span><span id="findPosition"></span><span id="findPrev" title="' + t('上一个匹配 (Shift+Enter)') + '"></span><span id="findNext" title="' + t('下一个匹配 (Enter)') + '"></span><span id="findOpenCdv" title="' + t('打开当前匹配的提交详情视图') + '"></span><span id="findClose" title="' + t('关闭 (Escape)') + '"></span>';
 		document.body.appendChild(this.widgetElem);
 
 		this.inputElem = <HTMLInputElement>document.getElementById('findInput')!;
@@ -316,7 +317,7 @@ class FindWidget {
 					}
 				}
 				if (zeroLengthMatch) {
-					this.widgetElem.setAttribute(ATTR_ERROR, '无法使用存在零长度匹配的正则表达式');
+					this.widgetElem.setAttribute(ATTR_ERROR, t('无法使用存在零长度匹配的正则表达式'));
 					this.clearMatches();
 					this.matches = [];
 				}
@@ -384,7 +385,7 @@ class FindWidget {
 			this.matches[this.position].elem.classList.add(CLASS_FIND_CURRENT_COMMIT);
 			if (scrollToCommit) this.view.scrollToCommit(this.matches[position].hash, false);
 		}
-		this.positionElem.innerHTML = this.matches.length > 0 ? (this.position + 1) + ' / ' + this.matches.length : '无结果';
+		this.positionElem.innerHTML = this.matches.length > 0 ? (this.position + 1) + ' / ' + this.matches.length : t('无结果');
 		this.view.saveState();
 	}
 

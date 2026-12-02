@@ -264,6 +264,8 @@ export interface GitGraphViewConfig {
 
 export interface GitGraphViewGlobalState {
 	alwaysAcceptCheckoutCommit: boolean;
+	/** 界面语言:'en' 英文(默认)/ 'zh' 中文。 */
+	locale: 'en' | 'zh';
 	issueLinkingConfig: IssueLinkingConfig | null;
 	pushTagSkipRemoteCheck: boolean;
 }

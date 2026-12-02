@@ -61,6 +61,7 @@ import { SettingsWidget } from './settingsWidget';
 import { CLASS_EXTERNAL_URL, CLASS_INTERNAL_URL, generateIssueLinkFromMatch, isExternalUrlElem, isInternalUrlElem, isUrlElem, IssueLinking, parseIssueLinkingConfig, TextFormatter } from './textFormatter';
 import { TargetType } from './globalEnums';
 import { copyToClipboard as bridgeCopy, onRepoRefresh, openExternal, setResponseMessageHandler, setViewState } from './bridge';
+import { getLocale, t } from './i18n';
 import * as GG from '../src/types';
 
 class GitGraphView {
@@ -144,11 +145,11 @@ class GitGraphView {
 
 		this.graph = new Graph('commitGraph', viewElem, this.config.graph, this.config.mute);
 
-		this.repoDropdown = new Dropdown('repoDropdown', true, false, '仓库', (values) => {
+		this.repoDropdown = new Dropdown('repoDropdown', true, false, t('仓库'), (values) => {
 			this.loadRepo(values[0]);
 		});
 
-		this.branchDropdown = new Dropdown('branchDropdown', false, true, '分支', (values) => {
+		this.branchDropdown = new Dropdown('branchDropdown', false, true, t('分支'), (values) => {
 			this.currentBranches = values;
 			this.maxCommits = this.config.initialLoadCommits;
 			this.saveState();
@@ -218,13 +219,24 @@ class GitGraphView {
 		}
 
 		const fetchBtn = document.getElementById('fetchBtn')!, findBtn = document.getElementById('findBtn')!, settingsBtn = document.getElementById('settingsBtn')!;
-		fetchBtn.title = '从远程获取' + (this.config.fetchAndPrune ? '并清理' : '');
+		fetchBtn.title = t('从远程获取') + (this.config.fetchAndPrune ? t('并清理') : '');
 		fetchBtn.innerHTML = SVG_ICONS.download;
 		fetchBtn.addEventListener('click', () => this.fetchFromRemotesAction());
 		findBtn.innerHTML = SVG_ICONS.search;
 		findBtn.addEventListener('click', () => this.findWidget.show(true));
 		settingsBtn.innerHTML = SVG_ICONS.gear;
 		settingsBtn.addEventListener('click', () => this.settingsWidget.show(this.currentRepo));
+
+		/* 语言切换按钮:显示目标语言,点击持久化后整页刷新生效 */
+		const localeBtn = document.getElementById('localeBtn')!;
+		const targetLocale = getLocale() === 'en' ? 'zh' : 'en';
+		localeBtn.textContent = targetLocale === 'zh' ? '中' : 'EN';
+		localeBtn.title = targetLocale === 'zh' ? t('切换到中文') : t('切换到英文');
+		localeBtn.classList.add('localeBtn');
+		localeBtn.addEventListener('click', () => {
+			updateGlobalViewState('locale', targetLocale);
+			window.location.reload();
+		});
 	}
 
 
@@ -253,7 +265,7 @@ class GitGraphView {
 				this.loadViewTo = loadViewTo;
 			} else {
 				this.loadViewTo = null;
-				dialog.showError('无法加载 Git Graph 视图', '仓库 "' + loadViewTo.repo + '" 当前未包含在 Git Graph 中。', null, null);
+				dialog.showError(t('无法加载 Git Graph 视图'), t('仓库 "{0}" 当前未包含在 Git Graph 中。', [loadViewTo.repo]), null, null);
 			}
 		} else {
 			this.loadViewTo = null;
@@ -493,7 +505,7 @@ class GitGraphView {
 						this.loadCommitDetails(commitElem);
 					}
 				} else {
-					dialog.showError('无法加载提交详情', '无法在此仓库已加载的最近 ' + this.maxCommits + ' 个提交中找到它。', null, null);
+					dialog.showError(t('无法加载提交详情'), t('无法在此仓库已加载的最近 {0} 个提交中找到它。', [this.maxCommits]), null, null);
 				}
 			} else if (this.loadViewTo.runCommandOnLoad) {
 				switch (this.loadViewTo.runCommandOnLoad) {
@@ -533,7 +545,7 @@ class GitGraphView {
 				this.loadRepoInfo(msg.branches, msg.head, msg.remotes, msg.stashes, msg.isRepo);
 			}
 		} else {
-			this.displayLoadDataError('无法加载仓库信息', msg.error);
+			this.displayLoadDataError(t('无法加载仓库信息'), msg.error);
 		}
 	}
 
@@ -545,9 +557,9 @@ class GitGraphView {
 			}
 		} else {
 			const error = this.gitBranches.length === 0 && msg.error.indexOf('bad revision \'HEAD\'') > -1
-				? '此仓库中没有任何提交。'
+				? t('此仓库中没有任何提交。')
 				: msg.error;
-			this.displayLoadDataError('无法加载提交', error);
+			this.displayLoadDataError(t('无法加载提交'), error);
 		}
 	}
 
@@ -565,7 +577,7 @@ class GitGraphView {
 		this.currentRepoRefreshState.inProgress = false;
 		this.loadViewTo = null;
 		this.renderRefreshButton();
-		dialog.showError(message, reason, '重试', () => {
+		dialog.showError(message, reason, t('重试'), () => {
 			this.refresh(true);
 		});
 	}
@@ -591,7 +603,7 @@ class GitGraphView {
 	public getBranchOptions(includeShowAll?: boolean): ReadonlyArray<DialogSelectInputOption> {
 		const options: DialogSelectInputOption[] = [];
 		if (includeShowAll) {
-			options.push({ name: '显示全部', value: SHOW_ALL_BRANCHES });
+			options.push({ name: t('显示全部'), value: SHOW_ALL_BRANCHES });
 		}
 		for (let i = 0; i < this.config.customBranchGlobPatterns.length; i++) {
 			options.push({ name: 'Glob: ' + this.config.customBranchGlobPatterns[i].name, value: this.config.customBranchGlobPatterns[i].glob });
@@ -705,7 +717,7 @@ class GitGraphView {
 
 		this.renderRefreshButton();
 		if (this.commits.length === 0) {
-			this.tableElem.innerHTML = '<h2 id="loadingHeader">' + SVG_ICONS.loading + '加载中 ...</h2>';
+			this.tableElem.innerHTML = '<h2 id="loadingHeader">' + SVG_ICONS.loading + t('加载中 ...') + '</h2>';
 		}
 
 		if (skipRepoInfo) {
@@ -892,10 +904,10 @@ class GitGraphView {
 			markdown: this.config.markdown
 		});
 
-		let html = '<tr id="tableColHeaders"><th id="tableHeaderGraphCol" class="tableColHeader" data-col="0">图形</th><th class="tableColHeader" data-col="1">描述</th>' +
-			(colVisibility.date ? '<th class="tableColHeader dateCol" data-col="2">日期</th>' : '') +
-			(colVisibility.author ? '<th class="tableColHeader authorCol" data-col="3">作者</th>' : '') +
-			(colVisibility.commit ? '<th class="tableColHeader" data-col="4">提交</th>' : '') +
+		let html = '<tr id="tableColHeaders"><th id="tableHeaderGraphCol" class="tableColHeader" data-col="0">' + t('图形') + '</th><th class="tableColHeader" data-col="1">' + t('描述') + '</th>' +
+			(colVisibility.date ? '<th class="tableColHeader dateCol" data-col="2">' + t('日期') + '</th>' : '') +
+			(colVisibility.author ? '<th class="tableColHeader authorCol" data-col="3">' + t('作者') + '</th>' : '') +
+			(colVisibility.commit ? '<th class="tableColHeader" data-col="4">' + t('提交') + '</th>' : '') +
 			'</tr>';
 
 		for (let i = 0; i < this.commits.length; i++) {
@@ -934,8 +946,8 @@ class GitGraphView {
 
 			const commitDot = commit.hash === this.commitHead
 				? '<span class="commitHeadDot" title="' + (branchCheckedOutAtCommit !== null
-					? '分支 ' + escapeHtml('"' + branchCheckedOutAtCommit + '"') + ' 当前检出于此提交'
-					: '该提交当前已被检出'
+					? t('分支 {0} 当前检出于此提交', [escapeHtml('"' + branchCheckedOutAtCommit + '"')])
+					: t('该提交当前已被检出')
 				) + '."></span>'
 				: '';
 
@@ -947,7 +959,7 @@ class GitGraphView {
 				'</tr>';
 		}
 		this.tableElem.innerHTML = '<table>' + html + '</table>';
-		this.footerElem.innerHTML = this.moreCommitsAvailable ? '<div id="loadMoreCommitsBtn" class="roundedBtn">加载更多提交</div>' : '';
+		this.footerElem.innerHTML = this.moreCommitsAvailable ? '<div id="loadMoreCommitsBtn" class="roundedBtn">' + t('加载更多提交') + '</div>' : '';
 		this.makeTableResizable();
 		this.findWidget.refresh();
 		this.renderedGitBranchHead = this.gitBranchHead;
@@ -1010,7 +1022,7 @@ class GitGraphView {
 
 	public renderRefreshButton() {
 		const enabled = !this.currentRepoRefreshState.inProgress;
-		this.refreshBtnElem.title = enabled ? '刷新' : '正在刷新';
+		this.refreshBtnElem.title = enabled ? t('刷新') : t('正在刷新');
 		this.refreshBtnElem.innerHTML = enabled ? SVG_ICONS.refresh : SVG_ICONS.loading;
 		alterClass(this.refreshBtnElem, CLASS_REFRESHING, !enabled);
 	}
@@ -1025,11 +1037,11 @@ class GitGraphView {
 			urls: true
 		});
 		dialog.showMessage(
-			'标签 <b><i>' + escapeHtml(tagName) + '</i></b><br><span class="messageContent">' +
-			'<b>对象:</b>' + escapeHtml(details.hash) + '<br>' +
-			'<b>提交:</b>' + escapeHtml(commitHash) + '<br>' +
-			'<b>标记者:</b>' + escapeHtml(details.taggerName) + ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(details.taggerEmail) + '" tabindex="-1">' + escapeHtml(details.taggerEmail) + '</a>&gt;' + (details.signature !== null ? generateSignatureHtml(details.signature) : '') + '<br>' +
-			'<b>日期:</b>' + formatLongDate(details.taggerDate) + '<br><br>' +
+			t('标签 <b><i>{0}</i></b><br><span class="messageContent">', [escapeHtml(tagName)]) +
+			'<b>' + t('对象:') + '</b>' + escapeHtml(details.hash) + '<br>' +
+			'<b>' + t('提交:') + '</b>' + escapeHtml(commitHash) + '<br>' +
+			'<b>' + t('标记者:') + '</b>' + escapeHtml(details.taggerName) + ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(details.taggerEmail) + '" tabindex="-1">' + escapeHtml(details.taggerEmail) + '</a>&gt;' + (details.signature !== null ? generateSignatureHtml(details.signature) : '') + '<br>' +
+			'<b>' + t('日期:') + '</b>' + formatLongDate(details.taggerDate) + '<br><br>' +
 			textFormatter.format(details.message) +
 			'</span>'
 		);
@@ -1047,57 +1059,57 @@ class GitGraphView {
 		const isSelectedInBranchesDropdown = this.branchDropdown.isSelected(refName);
 		return [[
 			{
-				title: '检出分支',
+				title: t('检出分支'),
 				visible: visibility.checkout && this.gitBranchHead !== refName,
 				onClick: () => this.checkoutBranchAction(refName, null, null, target)
 			}, {
-				title: '重命名分支' + ELLIPSIS,
+				title: t('重命名分支') + ELLIPSIS,
 				visible: visibility.rename,
 				onClick: () => {
-					dialog.showRefInput('请输入分支 <b><i>' + escapeHtml(refName) + '</i></b> 的新名称:', refName, '重命名分支', (newName) => {
-						runAction({ command: 'renameBranch', repo: this.currentRepo, oldName: refName, newName: newName }, '正在重命名分支');
+					dialog.showRefInput(t('请输入分支 <b><i>{0}</i></b> 的新名称:', [escapeHtml(refName)]), refName, t('重命名分支'), (newName) => {
+						runAction({ command: 'renameBranch', repo: this.currentRepo, oldName: refName, newName: newName }, t('正在重命名分支'));
 					}, target);
 				}
 			}, {
-				title: '删除分支' + ELLIPSIS,
+				title: t('删除分支') + ELLIPSIS,
 				visible: visibility.delete && this.gitBranchHead !== refName,
 				onClick: () => {
 					let remotesWithBranch = this.gitRemotes.filter(remote => this.gitBranches.includes('remotes/' + remote + '/' + refName));
-					let inputs: DialogInput[] = [{ type: DialogInputType.Checkbox, name: '强制删除', value: this.config.dialogDefaults.deleteBranch.forceDelete }];
+					let inputs: DialogInput[] = [{ type: DialogInputType.Checkbox, name: t('强制删除'), value: this.config.dialogDefaults.deleteBranch.forceDelete }];
 					if (remotesWithBranch.length > 0) {
 						inputs.push({
 							type: DialogInputType.Checkbox,
-							name: '同时删除远程上的该分支' + (this.gitRemotes.length > 1 ? '（多个远程）' : ''),
+							name: t('同时删除远程上的该分支') + (this.gitRemotes.length > 1 ? t('（多个远程）') : ''),
 							value: false,
-							info: '该分支存在于以下远程上' + (remotesWithBranch.length > 1 ? ': ' : ' ') + formatCommaSeparatedList(remotesWithBranch.map((remote) => '"' + remote + '"'))
+							info: t('该分支存在于以下远程上') + (remotesWithBranch.length > 1 ? ': ' : ' ') + formatCommaSeparatedList(remotesWithBranch.map((remote) => '"' + remote + '"'))
 						});
 					}
-					dialog.showForm('确定要删除分支 <b><i>' + escapeHtml(refName) + '</i></b>?', inputs, '是,删除', (values) => {
-						runAction({ command: 'deleteBranch', repo: this.currentRepo, branchName: refName, forceDelete: <boolean>values[0], deleteOnRemotes: remotesWithBranch.length > 0 && <boolean>values[1] ? remotesWithBranch : [] }, '正在删除分支');
+					dialog.showForm(t('确定要删除分支 <b><i>{0}</i></b>?', [escapeHtml(refName)]), inputs, t('是,删除'), (values) => {
+						runAction({ command: 'deleteBranch', repo: this.currentRepo, branchName: refName, forceDelete: <boolean>values[0], deleteOnRemotes: remotesWithBranch.length > 0 && <boolean>values[1] ? remotesWithBranch : [] }, t('正在删除分支'));
 					}, target);
 				}
 			}, {
-				title: '合并到当前分支' + ELLIPSIS,
+				title: t('合并到当前分支') + ELLIPSIS,
 				visible: visibility.merge && this.gitBranchHead !== refName,
 				onClick: () => this.mergeAction(refName, refName, GG.MergeActionOn.Branch, target)
 			}, {
-				title: '将当前分支变基到该分支' + ELLIPSIS,
+				title: t('将当前分支变基到该分支') + ELLIPSIS,
 				visible: visibility.rebase && this.gitBranchHead !== refName,
 				onClick: () => this.rebaseAction(refName, refName, GG.RebaseActionOn.Branch, target)
 			}, {
-				title: '推送分支' + ELLIPSIS,
+				title: t('推送分支') + ELLIPSIS,
 				visible: visibility.push && this.gitRemotes.length > 0,
 				onClick: () => {
 					const multipleRemotes = this.gitRemotes.length > 1;
 					const inputs: DialogInput[] = [
-						{ type: DialogInputType.Checkbox, name: '设置上游', value: true },
+						{ type: DialogInputType.Checkbox, name: t('设置上游'), value: true },
 						{
 							type: DialogInputType.Radio,
-							name: '推送模式',
+							name: t('推送模式'),
 							options: [
-								{ name: '普通', value: GG.GitPushBranchMode.Normal },
-								{ name: '强制 (Lease)', value: GG.GitPushBranchMode.ForceWithLease },
-								{ name: '强制', value: GG.GitPushBranchMode.Force }
+								{ name: t('普通'), value: GG.GitPushBranchMode.Normal },
+								{ name: t('强制 (Lease)'), value: GG.GitPushBranchMode.ForceWithLease },
+								{ name: t('强制'), value: GG.GitPushBranchMode.Force }
 							],
 							default: GG.GitPushBranchMode.Normal
 						}
@@ -1106,14 +1118,14 @@ class GitGraphView {
 					if (multipleRemotes) {
 						inputs.unshift({
 							type: DialogInputType.Select,
-							name: '推送到远程',
+							name: t('推送到远程'),
 							defaults: [this.getPushRemote(refName)],
 							options: this.gitRemotes.map((remote) => ({ name: remote, value: remote })),
 							multiple: true
 						});
 					}
 
-					dialog.showForm('确定要推送分支 <b><i>' + escapeHtml(refName) + '</i></b>' + (multipleRemotes ? '' : ' 到远程 <b><i>' + escapeHtml(this.gitRemotes[0]) + '</i></b>') + '?', inputs, '是,推送', (values) => {
+					dialog.showForm(t('确定要推送分支 <b><i>{0}</i></b>' + (multipleRemotes ? '' : ' 到远程 <b><i>{1}</i></b>') + '?', [escapeHtml(refName)].concat(multipleRemotes ? [] : [escapeHtml(this.gitRemotes[0])])), inputs, t('是,推送'), (values) => {
 						const remotes = multipleRemotes ? <string[]>values.shift() : [this.gitRemotes[0]];
 						const setUpstream = <boolean>values[0];
 						runAction({
@@ -1124,37 +1136,37 @@ class GitGraphView {
 							setUpstream: setUpstream,
 							mode: <GG.GitPushBranchMode>values[1],
 							willUpdateBranchConfig: setUpstream && remotes.length > 0 && (this.gitConfig === null || typeof this.gitConfig.branches[refName] === 'undefined' || this.gitConfig.branches[refName].remote !== remotes[remotes.length - 1])
-						}, '正在推送分支');
+						}, t('正在推送分支'));
 					}, target);
 				}
 			}
 		], [
 			this.getViewIssueAction(refName, visibility.viewIssue, target),
 			{
-				title: '创建 Pull Request' + ELLIPSIS,
+				title: t('创建 Pull Request') + ELLIPSIS,
 				visible: visibility.createPullRequest && this.gitRepos[this.currentRepo].pullRequestConfig !== null,
 				onClick: () => {
 					const config = this.gitRepos[this.currentRepo].pullRequestConfig;
 					if (config === null) return;
-					dialog.showCheckbox('确定要为分支 <b><i>' + escapeHtml(refName) + '</i></b> 创建 Pull Request 吗？', '创建 Pull Request 前先推送分支', true, '是,创建 Pull Request', (push) => {
-						runAction({ command: 'createPullRequest', repo: this.currentRepo, config: config, sourceRemote: config.sourceRemote, sourceOwner: config.sourceOwner, sourceRepo: config.sourceRepo, sourceBranch: refName, push: push }, '正在创建 Pull Request');
+					dialog.showCheckbox(t('确定要为分支 <b><i>{0}</i></b> 创建 Pull Request 吗？', [escapeHtml(refName)]), t('创建 Pull Request 前先推送分支'), true, t('是,创建 Pull Request'), (push) => {
+						runAction({ command: 'createPullRequest', repo: this.currentRepo, config: config, sourceRemote: config.sourceRemote, sourceOwner: config.sourceOwner, sourceRepo: config.sourceRepo, sourceBranch: refName, push: push }, t('正在创建 Pull Request'));
 					}, target);
 				}
 			}
 		], [
 			{
-				title: '在分支下拉菜单中选中',
+				title: t('在分支下拉菜单中选中'),
 				visible: visibility.selectInBranchesDropdown && !isSelectedInBranchesDropdown,
 				onClick: () => this.branchDropdown.selectOption(refName)
 			},
 			{
-				title: '在分支下拉菜单中取消选中',
+				title: t('在分支下拉菜单中取消选中'),
 				visible: visibility.unselectInBranchesDropdown && isSelectedInBranchesDropdown,
 				onClick: () => this.branchDropdown.unselectOption(refName)
 			}
 		], [
 			{
-				title: '复制分支名到剪贴板',
+				title: t('复制分支名到剪贴板'),
 				visible: visibility.copyName,
 				onClick: () => {
 					copyTextToClipboard(refName);
@@ -1168,24 +1180,24 @@ class GitGraphView {
 		const commit = this.commits[this.commitLookup[hash]];
 		return [[
 			{
-				title: '添加标签' + ELLIPSIS,
+				title: t('添加标签') + ELLIPSIS,
 				visible: visibility.addTag,
 				onClick: () => this.addTagAction(hash, '', this.config.dialogDefaults.addTag.type, '', null, target)
 			}, {
-				title: '创建分支' + ELLIPSIS,
+				title: t('创建分支') + ELLIPSIS,
 				visible: visibility.createBranch,
 				onClick: () => this.createBranchAction(hash, '', this.config.dialogDefaults.createBranch.checkout, target)
 			}
 		], [
 			{
-				title: '检出' + (globalState.alwaysAcceptCheckoutCommit ? '' : ELLIPSIS),
+				title: t('检出') + (globalState.alwaysAcceptCheckoutCommit ? '' : ELLIPSIS),
 				visible: visibility.checkout,
 				onClick: () => {
-					const checkoutCommit = () => runAction({ command: 'checkoutCommit', repo: this.currentRepo, commitHash: hash }, '正在检出提交');
+					const checkoutCommit = () => runAction({ command: 'checkoutCommit', repo: this.currentRepo, commitHash: hash }, t('正在检出提交'));
 					if (globalState.alwaysAcceptCheckoutCommit) {
 						checkoutCommit();
 					} else {
-						dialog.showCheckbox('确定要检出提交 <b><i>' + abbrevCommit(hash) + '</i></b>吗？这将导致“分离 HEAD”状态。', '总是接受', false, '是,检出', (alwaysAccept) => {
+						dialog.showCheckbox(t('确定要检出提交 <b><i>{0}</i></b>吗？这将导致“分离 HEAD”状态。', [abbrevCommit(hash)]), t('总是接受'), false, t('是,检出'), (alwaysAccept) => {
 							if (alwaysAccept) {
 								updateGlobalViewState('alwaysAcceptCheckoutCommit', true);
 							}
@@ -1194,7 +1206,7 @@ class GitGraphView {
 					}
 				}
 			}, {
-				title: '拣选' + ELLIPSIS,
+				title: t('拣选') + ELLIPSIS,
 				visible: visibility.cherrypick,
 				onClick: () => {
 					const isMerge = commit.parents.length > 1;
@@ -1206,25 +1218,25 @@ class GitGraphView {
 						}));
 						inputs.push({
 							type: DialogInputType.Select,
-							name: '父提交哈希',
+							name: t('父提交哈希'),
 							options: options,
 							default: '1',
-							info: '请选择主分支上的父提交哈希,拣选将相对于它进行。'
+							info: t('请选择主分支上的父提交哈希,拣选将相对于它进行。')
 						});
 					}
 					inputs.push({
 						type: DialogInputType.Checkbox,
-						name: '记录来源',
+						name: t('记录来源'),
 						value: this.config.dialogDefaults.cherryPick.recordOrigin,
-						info: '在原提交信息末尾追加一行“(cherry picked from commit ...)”,记录该提交是拣选的来源。'
+						info: t('在原提交信息末尾追加一行“(cherry picked from commit ...)”,记录该提交是拣选的来源。')
 					}, {
 						type: DialogInputType.Checkbox,
-						name: '不提交',
+						name: t('不提交'),
 						value: this.config.dialogDefaults.cherryPick.noCommit,
-						info: '拣选的变更将被暂存但不提交,以便你选择并提交该提交中的特定部分。'
+						info: t('拣选的变更将被暂存但不提交,以便你选择并提交该提交中的特定部分。')
 					});
 
-					dialog.showForm('确定要拣选提交 <b><i>' + abbrevCommit(hash) + '</i></b>?', inputs, '是,拣选', (values) => {
+					dialog.showForm(t('确定要拣选提交 <b><i>{0}</i></b>?', [abbrevCommit(hash)]), inputs, t('是,拣选'), (values) => {
 						let parentIndex = isMerge ? parseInt(<string>values.shift()) : 0;
 						runAction({
 							command: 'cherrypickCommit',
@@ -1233,11 +1245,11 @@ class GitGraphView {
 							parentIndex: parentIndex,
 							recordOrigin: <boolean>values[0],
 							noCommit: <boolean>values[1]
-						}, '正在拣选提交');
+						}, t('正在拣选提交'));
 					}, target);
 				}
 			}, {
-				title: '回退' + ELLIPSIS,
+				title: t('回退') + ELLIPSIS,
 				visible: visibility.revert,
 				onClick: () => {
 					if (commit.parents.length > 1) {
@@ -1245,56 +1257,56 @@ class GitGraphView {
 							name: abbrevCommit(hash) + (typeof this.commitLookup[hash] === 'number' ? ': ' + this.commits[this.commitLookup[hash]].message : ''),
 							value: (index + 1).toString()
 						}));
-						dialog.showSelect('确定要回退合并提交 <b><i>' + abbrevCommit(hash) + '</i></b>吗？请选择主分支上的父提交哈希,回退将相对于它进行:', '1', options, '是,回退', (parentIndex) => {
-							runAction({ command: 'revertCommit', repo: this.currentRepo, commitHash: hash, parentIndex: parseInt(parentIndex) }, '正在回退提交');
+						dialog.showSelect(t('确定要回退合并提交 <b><i>{0}</i></b>吗？请选择主分支上的父提交哈希,回退将相对于它进行:', [abbrevCommit(hash)]), '1', options, t('是,回退'), (parentIndex) => {
+							runAction({ command: 'revertCommit', repo: this.currentRepo, commitHash: hash, parentIndex: parseInt(parentIndex) }, t('正在回退提交'));
 						}, target);
 					} else {
-						dialog.showConfirmation('确定要回退提交 <b><i>' + abbrevCommit(hash) + '</i></b>?', '是,回退', () => {
-							runAction({ command: 'revertCommit', repo: this.currentRepo, commitHash: hash, parentIndex: 0 }, '正在回退提交');
+						dialog.showConfirmation(t('确定要回退提交 <b><i>{0}</i></b>?', [abbrevCommit(hash)]), t('是,回退'), () => {
+							runAction({ command: 'revertCommit', repo: this.currentRepo, commitHash: hash, parentIndex: 0 }, t('正在回退提交'));
 						}, target);
 					}
 				}
 			}, {
-				title: '丢弃' + ELLIPSIS,
+				title: t('丢弃') + ELLIPSIS,
 				visible: visibility.drop && this.graph.dropCommitPossible(this.commitLookup[hash]),
 				onClick: () => {
-					dialog.showConfirmation('确定要永久丢弃提交 <b><i>' + abbrevCommit(hash) + '</i></b>吗？' + (this.onlyFollowFirstParent ? '<br/><i>注意:启用“仅跟随提交的第一父级”后,部分提交可能已在 Git Graph 视图中隐藏,从而影响此操作的结果。</i>' : ''), '是,丢弃', () => {
-						runAction({ command: 'dropCommit', repo: this.currentRepo, commitHash: hash }, '正在丢弃提交');
+					dialog.showConfirmation(t('确定要永久丢弃提交 <b><i>{0}</i></b>吗？', [abbrevCommit(hash)]) + (this.onlyFollowFirstParent ? '<br/><i>' + t('注意:启用“仅跟随提交的第一父级”后,部分提交可能已在 Git Graph 视图中隐藏,从而影响此操作的结果。') + '</i>' : ''), t('是,丢弃'), () => {
+						runAction({ command: 'dropCommit', repo: this.currentRepo, commitHash: hash }, t('正在丢弃提交'));
 					}, target);
 				}
 			}
 		], [
 			{
-				title: '合并到当前分支' + ELLIPSIS,
+				title: t('合并到当前分支') + ELLIPSIS,
 				visible: visibility.merge,
 				onClick: () => this.mergeAction(hash, abbrevCommit(hash), GG.MergeActionOn.Commit, target)
 			}, {
-				title: '将当前分支变基到该提交' + ELLIPSIS,
+				title: t('将当前分支变基到该提交') + ELLIPSIS,
 				visible: visibility.rebase,
 				onClick: () => this.rebaseAction(hash, abbrevCommit(hash), GG.RebaseActionOn.Commit, target)
 			}, {
-				title: '将当前分支重置到该提交' + ELLIPSIS,
+				title: t('将当前分支重置到该提交') + ELLIPSIS,
 				visible: visibility.reset,
 				onClick: () => {
-					dialog.showSelect('确定要将 ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>(当前分支)' : '当前分支') + ' 重置到提交 <b><i>' + abbrevCommit(hash) + '</i></b>?', this.config.dialogDefaults.resetCommit.mode, [
-						{ name: 'Soft - 保留全部变更,但重置 HEAD', value: GG.GitResetMode.Soft },
-						{ name: 'Mixed - 保留工作区,但重置索引', value: GG.GitResetMode.Mixed },
-						{ name: 'Hard - 丢弃全部变更', value: GG.GitResetMode.Hard }
-					], '是,重置', (mode) => {
-						runAction({ command: 'resetToCommit', repo: this.currentRepo, commit: hash, resetMode: <GG.GitResetMode>mode }, '正在重置到提交');
+					dialog.showSelect(t('确定要将 {0} 重置到提交 <b><i>{1}</i></b>?', [this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + t('(当前分支)') : t('当前分支'), abbrevCommit(hash)]), this.config.dialogDefaults.resetCommit.mode, [
+						{ name: t('Soft - 保留全部变更,但重置 HEAD'), value: GG.GitResetMode.Soft },
+						{ name: t('Mixed - 保留工作区,但重置索引'), value: GG.GitResetMode.Mixed },
+						{ name: t('Hard - 丢弃全部变更'), value: GG.GitResetMode.Hard }
+					], t('是,重置'), (mode) => {
+						runAction({ command: 'resetToCommit', repo: this.currentRepo, commit: hash, resetMode: <GG.GitResetMode>mode }, t('正在重置到提交'));
 					}, target);
 				}
 			}
 		], [
 			{
-				title: '复制提交哈希到剪贴板',
+				title: t('复制提交哈希到剪贴板'),
 				visible: visibility.copyHash,
 				onClick: () => {
 					copyTextToClipboard(hash);
 				}
 			},
 			{
-				title: '复制提交主题到剪贴板',
+				title: t('复制提交主题到剪贴板'),
 				visible: visibility.copySubject,
 				onClick: () => {
 					copyTextToClipboard(commit.message);
@@ -1310,50 +1322,50 @@ class GitGraphView {
 		const isSelectedInBranchesDropdown = this.branchDropdown.isSelected(prefixedRefName);
 		return [[
 			{
-				title: '检出分支' + ELLIPSIS,
+				title: t('检出分支') + ELLIPSIS,
 				visible: visibility.checkout,
 				onClick: () => this.checkoutBranchAction(refName, remote, null, target)
 			}, {
-				title: '删除远程分支' + ELLIPSIS,
+				title: t('删除远程分支') + ELLIPSIS,
 				visible: visibility.delete && remote !== '',
 				onClick: () => {
-					dialog.showConfirmation('确定要删除远程分支 <b><i>' + escapeHtml(refName) + '</i></b>?', '是,删除', () => {
-						runAction({ command: 'deleteRemoteBranch', repo: this.currentRepo, branchName: branchName, remote: remote }, '正在删除远程分支');
+					dialog.showConfirmation(t('确定要删除远程分支 <b><i>{0}</i></b>?', [escapeHtml(refName)]), t('是,删除'), () => {
+						runAction({ command: 'deleteRemoteBranch', repo: this.currentRepo, branchName: branchName, remote: remote }, t('正在删除远程分支'));
 					}, target);
 				}
 			}, {
-				title: '获取到本地分支' + ELLIPSIS,
+				title: t('获取到本地分支') + ELLIPSIS,
 				visible: visibility.fetch && remote !== '' && this.gitBranches.includes(branchName) && this.gitBranchHead !== branchName,
 				onClick: () => {
-					dialog.showForm('确定要将远程分支 <b><i>' + escapeHtml(refName) + '</i></b> 获取到本地分支 <b><i>' + escapeHtml(branchName) + '</i></b>?', [{
+					dialog.showForm(t('确定要将远程分支 <b><i>{0}</i></b> 获取到本地分支 <b><i>{1}</i></b>?', [escapeHtml(refName), escapeHtml(branchName)]), [{
 						type: DialogInputType.Checkbox,
-						name: '强制获取',
+						name: t('强制获取'),
 						value: this.config.dialogDefaults.fetchIntoLocalBranch.forceFetch,
-						info: '强制将本地分支重置为此远程分支。'
-					}], '是,获取', (values) => {
-						runAction({ command: 'fetchIntoLocalBranch', repo: this.currentRepo, remote: remote, remoteBranch: branchName, localBranch: branchName, force: <boolean>values[0] }, '正在获取分支');
+						info: t('强制将本地分支重置为此远程分支。')
+					}], t('是,获取'), (values) => {
+						runAction({ command: 'fetchIntoLocalBranch', repo: this.currentRepo, remote: remote, remoteBranch: branchName, localBranch: branchName, force: <boolean>values[0] }, t('正在获取分支'));
 					}, target);
 				}
 			}, {
-				title: '合并到当前分支' + ELLIPSIS,
+				title: t('合并到当前分支') + ELLIPSIS,
 				visible: visibility.merge,
 				onClick: () => this.mergeAction(refName, refName, GG.MergeActionOn.RemoteTrackingBranch, target)
 			}, {
-				title: '拉取到当前分支' + ELLIPSIS,
+				title: t('拉取到当前分支') + ELLIPSIS,
 				visible: visibility.pull && remote !== '',
 				onClick: () => {
-					dialog.showForm('确定要将远程分支 <b><i>' + escapeHtml(refName) + '</i></b> 合并到 ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>(当前分支)' : '当前分支') + '吗？如果需要合并:', [
-						{ type: DialogInputType.Checkbox, name: '即使可以快进也创建一个新提交', value: this.config.dialogDefaults.pullBranch.noFastForward },
-						{ type: DialogInputType.Checkbox, name: '压缩提交', value: this.config.dialogDefaults.pullBranch.squash, info: '在当前分支上创建一个效果等同于此远程分支合并的单个提交。' }
-					], '是,拉取', (values) => {
-						runAction({ command: 'pullBranch', repo: this.currentRepo, branchName: branchName, remote: remote, createNewCommit: <boolean>values[0], squash: <boolean>values[1] }, '正在拉取分支');
+					dialog.showForm(t('确定要将远程分支 <b><i>{0}</i></b> 合并到 {1}{2}', [escapeHtml(refName), this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + t('(当前分支)') : t('当前分支'), t('吗？如果需要合并:')]), [
+						{ type: DialogInputType.Checkbox, name: t('即使可以快进也创建一个新提交'), value: this.config.dialogDefaults.pullBranch.noFastForward },
+						{ type: DialogInputType.Checkbox, name: t('压缩提交'), value: this.config.dialogDefaults.pullBranch.squash, info: t('在当前分支上创建一个效果等同于此远程分支合并的单个提交。') }
+					], t('是,拉取'), (values) => {
+						runAction({ command: 'pullBranch', repo: this.currentRepo, branchName: branchName, remote: remote, createNewCommit: <boolean>values[0], squash: <boolean>values[1] }, t('正在拉取分支'));
 					}, target);
 				}
 			}
 		], [
 			this.getViewIssueAction(refName, visibility.viewIssue, target),
 			{
-				title: '创建 Pull Request',
+				title: t('创建 Pull Request'),
 				visible: visibility.createPullRequest && this.gitRepos[this.currentRepo].pullRequestConfig !== null && branchName !== 'HEAD' &&
 					(this.gitRepos[this.currentRepo].pullRequestConfig!.sourceRemote === remote || this.gitRepos[this.currentRepo].pullRequestConfig!.destRemote === remote),
 				onClick: () => {
@@ -1369,23 +1381,23 @@ class GitGraphView {
 						sourceRepo: isDestRemote ? config.destRepo : config.sourceRepo,
 						sourceBranch: branchName,
 						push: false
-					}, '正在创建 Pull Request');
+					}, t('正在创建 Pull Request'));
 				}
 			}
 		], [
 			{
-				title: '在分支下拉菜单中选中',
+				title: t('在分支下拉菜单中选中'),
 				visible: visibility.selectInBranchesDropdown && !isSelectedInBranchesDropdown,
 				onClick: () => this.branchDropdown.selectOption(prefixedRefName)
 			},
 			{
-				title: '在分支下拉菜单中取消选中',
+				title: t('在分支下拉菜单中取消选中'),
 				visible: visibility.unselectInBranchesDropdown && isSelectedInBranchesDropdown,
 				onClick: () => this.branchDropdown.unselectOption(prefixedRefName)
 			}
 		], [
 			{
-				title: '复制分支名到剪贴板',
+				title: t('复制分支名到剪贴板'),
 				visible: visibility.copyName,
 				onClick: () => {
 					copyTextToClipboard(refName);
@@ -1398,57 +1410,57 @@ class GitGraphView {
 		const hash = target.hash, selector = target.ref, visibility = this.config.contextMenuActionsVisibility.stash;
 		return [[
 			{
-				title: '应用贮藏' + ELLIPSIS,
+				title: t('应用贮藏') + ELLIPSIS,
 				visible: visibility.apply,
 				onClick: () => {
-					dialog.showForm('确定要应用贮藏 <b><i>' + escapeHtml(selector.substring(5)) + '</i></b>?', [{
+					dialog.showForm(t('确定要应用贮藏 <b><i>{0}</i></b>?', [escapeHtml(selector.substring(5))]), [{
 						type: DialogInputType.Checkbox,
-						name: '恢复索引',
+						name: t('恢复索引'),
 						value: this.config.dialogDefaults.applyStash.reinstateIndex,
-						info: '除工作区变更外,同时尝试恢复索引(暂存区)中的变更。'
-					}], '是,应用贮藏', (values) => {
-						runAction({ command: 'applyStash', repo: this.currentRepo, selector: selector, reinstateIndex: <boolean>values[0] }, '正在应用贮藏');
+						info: t('除工作区变更外,同时尝试恢复索引(暂存区)中的变更。')
+					}], t('是,应用贮藏'), (values) => {
+						runAction({ command: 'applyStash', repo: this.currentRepo, selector: selector, reinstateIndex: <boolean>values[0] }, t('正在应用贮藏'));
 					}, target);
 				}
 			}, {
-				title: '从贮藏创建分支' + ELLIPSIS,
+				title: t('从贮藏创建分支') + ELLIPSIS,
 				visible: visibility.createBranch,
 				onClick: () => {
-					dialog.showRefInput('从贮藏 <b><i>' + escapeHtml(selector.substring(5)) + '</i></b> 创建分支,名称为:', '', '创建分支', (branchName) => {
-						runAction({ command: 'branchFromStash', repo: this.currentRepo, selector: selector, branchName: branchName }, '正在创建分支');
+					dialog.showRefInput(t('从贮藏 <b><i>{0}</i></b> 创建分支,名称为:', [escapeHtml(selector.substring(5))]), '', t('创建分支'), (branchName) => {
+						runAction({ command: 'branchFromStash', repo: this.currentRepo, selector: selector, branchName: branchName }, t('正在创建分支'));
 					}, target);
 				}
 			}, {
-				title: '弹出贮藏' + ELLIPSIS,
+				title: t('弹出贮藏') + ELLIPSIS,
 				visible: visibility.pop,
 				onClick: () => {
-					dialog.showForm('确定要弹出贮藏 <b><i>' + escapeHtml(selector.substring(5)) + '</i></b>?', [{
+					dialog.showForm(t('确定要弹出贮藏 <b><i>{0}</i></b>?', [escapeHtml(selector.substring(5))]), [{
 						type: DialogInputType.Checkbox,
-						name: '恢复索引',
+						name: t('恢复索引'),
 						value: this.config.dialogDefaults.popStash.reinstateIndex,
-						info: '除工作区变更外,同时尝试恢复索引(暂存区)中的变更。'
-					}], '是,弹出贮藏', (values) => {
-						runAction({ command: 'popStash', repo: this.currentRepo, selector: selector, reinstateIndex: <boolean>values[0] }, '正在弹出贮藏');
+						info: t('除工作区变更外,同时尝试恢复索引(暂存区)中的变更。')
+					}], t('是,弹出贮藏'), (values) => {
+						runAction({ command: 'popStash', repo: this.currentRepo, selector: selector, reinstateIndex: <boolean>values[0] }, t('正在弹出贮藏'));
 					}, target);
 				}
 			}, {
-				title: '丢弃贮藏' + ELLIPSIS,
+				title: t('丢弃贮藏') + ELLIPSIS,
 				visible: visibility.drop,
 				onClick: () => {
-					dialog.showConfirmation('确定要丢弃贮藏 <b><i>' + escapeHtml(selector.substring(5)) + '</i></b>?', '是,丢弃', () => {
-						runAction({ command: 'dropStash', repo: this.currentRepo, selector: selector }, '正在丢弃贮藏');
+					dialog.showConfirmation(t('确定要丢弃贮藏 <b><i>{0}</i></b>?', [escapeHtml(selector.substring(5))]), t('是,丢弃'), () => {
+						runAction({ command: 'dropStash', repo: this.currentRepo, selector: selector }, t('正在丢弃贮藏'));
 					}, target);
 				}
 			}
 		], [
 			{
-				title: '复制贮藏名到剪贴板',
+				title: t('复制贮藏名到剪贴板'),
 				visible: visibility.copyName,
 				onClick: () => {
 					copyTextToClipboard(selector);
 				}
 			}, {
-				title: '复制贮藏哈希到剪贴板',
+				title: t('复制贮藏哈希到剪贴板'),
 				visible: visibility.copyHash,
 				onClick: () => {
 					copyTextToClipboard(hash);
@@ -1461,34 +1473,34 @@ class GitGraphView {
 		const hash = target.hash, tagName = target.ref, visibility = this.config.contextMenuActionsVisibility.tag;
 		return [[
 			{
-				title: '查看详情',
+				title: t('查看详情'),
 				visible: visibility.viewDetails && isAnnotated,
 				onClick: () => {
-					runAction({ command: 'tagDetails', repo: this.currentRepo, tagName: tagName, commitHash: hash }, '正在获取标签详情');
+					runAction({ command: 'tagDetails', repo: this.currentRepo, tagName: tagName, commitHash: hash }, t('正在获取标签详情'));
 				}
 			}, {
-				title: '删除标签' + ELLIPSIS,
+				title: t('删除标签') + ELLIPSIS,
 				visible: visibility.delete,
 				onClick: () => {
-					let message = '确定要删除标签 <b><i>' + escapeHtml(tagName) + '</i></b>?';
+					let message = t('确定要删除标签 <b><i>{0}</i></b>?', [escapeHtml(tagName)]);
 					if (this.gitRemotes.length > 1) {
-						let options = [{ name: '不在任何远程上删除', value: '-1' }];
+						let options = [{ name: t('不在任何远程上删除'), value: '-1' }];
 						this.gitRemotes.forEach((remote, i) => options.push({ name: remote, value: i.toString() }));
-						dialog.showSelect(message + '<br>是否也要在某个远程上删除此标签:', '-1', options, '是,删除', remoteIndex => {
+						dialog.showSelect(message + '<br>' + t('是否也要在某个远程上删除此标签:'), '-1', options, t('是,删除'), remoteIndex => {
 							this.deleteTagAction(tagName, remoteIndex !== '-1' ? this.gitRemotes[parseInt(remoteIndex)] : null);
 						}, target);
 					} else if (this.gitRemotes.length === 1) {
-						dialog.showCheckbox(message, '同时从远程删除', false, '是,删除', deleteOnRemote => {
+						dialog.showCheckbox(message, t('同时从远程删除'), false, t('是,删除'), deleteOnRemote => {
 							this.deleteTagAction(tagName, deleteOnRemote ? this.gitRemotes[0] : null);
 						}, target);
 					} else {
-						dialog.showConfirmation(message, '是,删除', () => {
+						dialog.showConfirmation(message, t('是,删除'), () => {
 							this.deleteTagAction(tagName, null);
 						}, target);
 					}
 				}
 			}, {
-				title: '推送标签' + ELLIPSIS,
+				title: t('推送标签') + ELLIPSIS,
 				visible: visibility.push && this.gitRemotes.length > 0,
 				onClick: () => {
 					const runPushTagAction = (remotes: string[]) => {
@@ -1499,17 +1511,17 @@ class GitGraphView {
 							remotes: remotes,
 							commitHash: hash,
 							skipRemoteCheck: globalState.pushTagSkipRemoteCheck
-						}, '正在推送标签');
+						}, t('正在推送标签'));
 					};
 
 					if (this.gitRemotes.length === 1) {
-						dialog.showConfirmation('确定要推送标签 <b><i>' + escapeHtml(tagName) + '</i></b> 到远程 <b><i>' + escapeHtml(this.gitRemotes[0]) + '</i></b>?', '是,推送', () => {
+						dialog.showConfirmation(t('确定要推送标签 <b><i>{0}</i></b> 到远程 <b><i>{1}</i></b>?', [escapeHtml(tagName), escapeHtml(this.gitRemotes[0])]), t('是,推送'), () => {
 							runPushTagAction([this.gitRemotes[0]]);
 						}, target);
 					} else if (this.gitRemotes.length > 1) {
 						const defaults = [this.getPushRemote()];
 						const options = this.gitRemotes.map((remote) => ({ name: remote, value: remote }));
-						dialog.showMultiSelect('确定要推送标签 <b><i>' + escapeHtml(tagName) + '</i></b>吗？请选择要推送到的远程:', defaults, options, '是,推送', (remotes) => {
+						dialog.showMultiSelect(t('确定要推送标签 <b><i>{0}</i></b>吗？请选择要推送到的远程:', [escapeHtml(tagName)]), defaults, options, t('是,推送'), (remotes) => {
 							runPushTagAction(remotes);
 						}, target);
 					}
@@ -1517,7 +1529,7 @@ class GitGraphView {
 			}
 		], [
 			{
-				title: '复制标签名到剪贴板',
+				title: t('复制标签名到剪贴板'),
 				visible: visibility.copyName,
 				onClick: () => {
 					copyTextToClipboard(tagName);
@@ -1530,35 +1542,35 @@ class GitGraphView {
 		let visibility = this.config.contextMenuActionsVisibility.uncommittedChanges;
 		return [[
 			{
-				title: '贮藏未提交的变更' + ELLIPSIS,
+				title: t('贮藏未提交的变更') + ELLIPSIS,
 				visible: visibility.stash,
 				onClick: () => {
-					dialog.showForm('确定要贮藏<b>未提交的变更</b>吗？', [
-						{ type: DialogInputType.Text, name: '信息', default: '', placeholder: '可选' },
-						{ type: DialogInputType.Checkbox, name: '包含未跟踪文件', value: this.config.dialogDefaults.stashUncommittedChanges.includeUntracked, info: '将所有未跟踪的文件纳入贮藏,并从工作区清理它们。' }
-					], '是,贮藏', (values) => {
-						runAction({ command: 'pushStash', repo: this.currentRepo, message: <string>values[0], includeUntracked: <boolean>values[1] }, '正在贮藏未提交的变更');
+					dialog.showForm(t('确定要贮藏<b>未提交的变更</b>吗？'), [
+						{ type: DialogInputType.Text, name: t('信息'), default: '', placeholder: t('可选') },
+						{ type: DialogInputType.Checkbox, name: t('包含未跟踪文件'), value: this.config.dialogDefaults.stashUncommittedChanges.includeUntracked, info: t('将所有未跟踪的文件纳入贮藏,并从工作区清理它们。') }
+					], t('是,贮藏'), (values) => {
+						runAction({ command: 'pushStash', repo: this.currentRepo, message: <string>values[0], includeUntracked: <boolean>values[1] }, t('正在贮藏未提交的变更'));
 					}, target);
 				}
 			}
 		], [
 			{
-				title: '重置未提交的变更' + ELLIPSIS,
+				title: t('重置未提交的变更') + ELLIPSIS,
 				visible: visibility.reset,
 				onClick: () => {
 					dialog.showSelect('确定要将<b>未提交的变更</b>重置到 <b>HEAD</b> 吗？', this.config.dialogDefaults.resetUncommitted.mode, [
-						{ name: 'Mixed - 保留工作区,但重置索引', value: GG.GitResetMode.Mixed },
-						{ name: 'Hard - 丢弃全部变更', value: GG.GitResetMode.Hard }
-					], '是,重置', (mode) => {
-						runAction({ command: 'resetToCommit', repo: this.currentRepo, commit: 'HEAD', resetMode: <GG.GitResetMode>mode }, '正在重置未提交的变更');
+						{ name: t('Mixed - 保留工作区,但重置索引'), value: GG.GitResetMode.Mixed },
+						{ name: t('Hard - 丢弃全部变更'), value: GG.GitResetMode.Hard }
+					], t('是,重置'), (mode) => {
+						runAction({ command: 'resetToCommit', repo: this.currentRepo, commit: 'HEAD', resetMode: <GG.GitResetMode>mode }, t('正在重置未提交的变更'));
 					}, target);
 				}
 			}, {
-				title: '清理未跟踪文件' + ELLIPSIS,
+				title: t('清理未跟踪文件') + ELLIPSIS,
 				visible: visibility.clean,
 				onClick: () => {
-					dialog.showCheckbox('确定要清理所有未跟踪的文件吗？', '清理未跟踪目录', true, '是,清理', directories => {
-						runAction({ command: 'cleanUntrackedFiles', repo: this.currentRepo, directories: directories }, '正在清理未跟踪文件');
+					dialog.showCheckbox(t('确定要清理所有未跟踪的文件吗？'), t('清理未跟踪目录'), true, t('是,清理'), directories => {
+						runAction({ command: 'cleanUntrackedFiles', repo: this.currentRepo, directories: directories }, t('正在清理未跟踪文件'));
 					}, target);
 				}
 			}
@@ -1581,11 +1593,11 @@ class GitGraphView {
 		}
 
 		return {
-			title: '查看 Issue' + (issueLinks.length > 1 ? ELLIPSIS : ''),
+			title: t('查看 Issue') + (issueLinks.length > 1 ? ELLIPSIS : ''),
 			visible: issueLinks.length > 0,
 			onClick: () => {
 				if (issueLinks.length > 1) {
-					dialog.showSelect('选择要查看此分支的哪个 issue:', '0', issueLinks.map((issueLink, i) => ({ name: issueLink.displayText, value: i.toString() })), '查看 Issue', (value) => {
+					dialog.showSelect('选择要查看此分支的哪个 issue:', '0', issueLinks.map((issueLink, i) => ({ name: issueLink.displayText, value: i.toString() })), t('查看 Issue'), (value) => {
 						openExternal(issueLinks[parseInt(value)].url);
 					}, target);
 				} else if (issueLinks.length === 1) {
@@ -1608,25 +1620,25 @@ class GitGraphView {
 		const mostRecentTags = mostRecentTagsIndex > -1 ? this.commits[mostRecentTagsIndex].tags.map((tag) => '"' + tag.name + '"') : [];
 
 		const inputs: DialogInput[] = [
-			{ type: DialogInputType.TextRef, name: '名称', default: initialName, info: mostRecentTags.length > 0 ? '已加载提交中最近的标签' + (mostRecentTags.length > 1 ? '分别为' : '为') + ' ' + formatCommaSeparatedList(mostRecentTags) + '。' : undefined },
-			{ type: DialogInputType.Select, name: '类型', default: initialType === GG.TagType.Annotated ? 'annotated' : 'lightweight', options: [{ name: '附注标签', value: 'annotated' }, { name: '轻量标签', value: 'lightweight' }] },
-			{ type: DialogInputType.Text, name: '信息', default: initialMessage, placeholder: '可选', info: '只能为附注标签添加附加信息。' }
+			{ type: DialogInputType.TextRef, name: t('名称'), default: initialName, info: mostRecentTags.length > 0 ? t('已加载提交中最近的标签') + (mostRecentTags.length > 1 ? t('分别为') : t('为')) + ' ' + formatCommaSeparatedList(mostRecentTags) + '。' : undefined },
+			{ type: DialogInputType.Select, name: t('类型'), default: initialType === GG.TagType.Annotated ? 'annotated' : 'lightweight', options: [{ name: t('附注标签'), value: 'annotated' }, { name: t('轻量标签'), value: 'lightweight' }] },
+			{ type: DialogInputType.Text, name: t('信息'), default: initialMessage, placeholder: t('可选'), info: t('只能为附注标签添加附加信息。') }
 		];
 		if (this.gitRemotes.length > 1) {
-			const options = [{ name: '不推送', value: '-1' }];
+			const options = [{ name: t('不推送'), value: '-1' }];
 			this.gitRemotes.forEach((remote, i) => options.push({ name: remote, value: i.toString() }));
 			const defaultOption = initialPushToRemote !== null
 				? this.gitRemotes.indexOf(initialPushToRemote)
 				: isInitialLoad && this.config.dialogDefaults.addTag.pushToRemote
 					? this.gitRemotes.indexOf(this.getPushRemote())
 					: -1;
-			inputs.push({ type: DialogInputType.Select, name: '推送到远程', options: options, default: defaultOption.toString(), info: '标签添加后,推送到该远程。' });
+			inputs.push({ type: DialogInputType.Select, name: t('推送到远程'), options: options, default: defaultOption.toString(), info: t('标签添加后,推送到该远程。') });
 		} else if (this.gitRemotes.length === 1) {
 			const defaultValue = initialPushToRemote !== null || (isInitialLoad && this.config.dialogDefaults.addTag.pushToRemote);
-			inputs.push({ type: DialogInputType.Checkbox, name: '推送到远程', value: defaultValue, info: '标签添加后,推送到各仓库的远程。' });
+			inputs.push({ type: DialogInputType.Checkbox, name: t('推送到远程'), value: defaultValue, info: t('标签添加后,推送到各仓库的远程。') });
 		}
 
-		dialog.showForm('将标签添加到提交 <b><i>' + abbrevCommit(hash) + '</i></b>:', inputs, '添加标签', (values) => {
+		dialog.showForm('将标签添加到提交 <b><i>' + abbrevCommit(hash) + '</i></b>:', inputs, t('添加标签'), (values) => {
 			const tagName = <string>values[0];
 			const type = <string>values[1] === 'annotated' ? GG.TagType.Annotated : GG.TagType.Lightweight;
 			const message = <string>values[2];
@@ -1647,13 +1659,13 @@ class GitGraphView {
 					pushToRemote: pushToRemote,
 					pushSkipRemoteCheck: globalState.pushTagSkipRemoteCheck,
 					force: force
-				}, '正在添加标签');
+				}, t('正在添加标签'));
 			};
 
 			if (this.gitTags.includes(tagName)) {
-				dialog.showTwoButtons('名为 <b><i>' + escapeHtml(tagName) + '</i></b> 的标签已存在,要将其替换为这个新标签吗？', '是,替换已有标签', () => {
+				dialog.showTwoButtons(t('名为 <b><i>{0}</i></b> 的标签已存在,要将其替换为这个新标签吗？', [escapeHtml(tagName)]), t('是,替换已有标签'), () => {
 					runAddTagAction(true);
-				}, '否,换一个标签名称', () => {
+				}, t('否,换一个标签名称'), () => {
 					this.addTagAction(hash, tagName, type, message, pushToRemote, target, false);
 				}, target);
 			} else {
@@ -1664,12 +1676,12 @@ class GitGraphView {
 
 	private checkoutBranchAction(refName: string, remote: string | null, prefillName: string | null, target: DialogTarget & (CommitTarget | RefTarget)) {
 		if (remote !== null) {
-			dialog.showRefInput('请输入检出 <b><i>' + escapeHtml(refName) + '</i></b> 时要创建的新分支名称:', (prefillName !== null ? prefillName : (remote !== '' ? refName.substring(remote.length + 1) : refName)), '检出分支', newBranch => {
+			dialog.showRefInput(t('请输入检出 <b><i>{0}</i></b> 时要创建的新分支名称:', [escapeHtml(refName)]), (prefillName !== null ? prefillName : (remote !== '' ? refName.substring(remote.length + 1) : refName)), t('检出分支'), newBranch => {
 				if (this.gitBranches.includes(newBranch)) {
 					const canPullFromRemote = remote !== '';
-					dialog.showTwoButtons('名称 <b><i>' + escapeHtml(newBranch) + '</i></b> 已被其他分支使用:', '换一个分支名称', () => {
+					dialog.showTwoButtons(t('名称 <b><i>{0}</i></b> 已被其他分支使用:', [escapeHtml(newBranch)]), t('换一个分支名称'), () => {
 						this.checkoutBranchAction(refName, remote, newBranch, target);
-					}, '检出已存在的分支' + (canPullFromRemote ? '并拉取变更' : ''), () => {
+					}, t('检出已存在的分支') + (canPullFromRemote ? t('并拉取变更') : ''), () => {
 						runAction({
 							command: 'checkoutBranch',
 							repo: this.currentRepo,
@@ -1683,60 +1695,60 @@ class GitGraphView {
 									squash: this.config.dialogDefaults.pullBranch.squash
 								}
 								: null
-						}, '正在检出分支' + (canPullFromRemote ? '并拉取变更' : ''));
+						}, t('正在检出分支') + (canPullFromRemote ? t('并拉取变更') : ''));
 					}, target);
 				} else {
-					runAction({ command: 'checkoutBranch', repo: this.currentRepo, branchName: newBranch, remoteBranch: refName, pullAfterwards: null }, '正在检出分支');
+					runAction({ command: 'checkoutBranch', repo: this.currentRepo, branchName: newBranch, remoteBranch: refName, pullAfterwards: null }, t('正在检出分支'));
 				}
 			}, target);
 		} else {
-			runAction({ command: 'checkoutBranch', repo: this.currentRepo, branchName: refName, remoteBranch: null, pullAfterwards: null }, '正在检出分支');
+			runAction({ command: 'checkoutBranch', repo: this.currentRepo, branchName: refName, remoteBranch: null, pullAfterwards: null }, t('正在检出分支'));
 		}
 	}
 
 	private createBranchAction(hash: string, initialName: string, initialCheckOut: boolean, target: DialogTarget & CommitTarget) {
-		dialog.showForm('在提交 <b><i>' + abbrevCommit(hash) + '</i></b> 处创建分支:', [
-			{ type: DialogInputType.TextRef, name: '名称', default: initialName },
-			{ type: DialogInputType.Checkbox, name: '检出', value: initialCheckOut }
-		], '创建分支', (values) => {
+		dialog.showForm(t('在提交 <b><i>{0}</i></b> 处创建分支:', [abbrevCommit(hash)]), [
+			{ type: DialogInputType.TextRef, name: t('名称'), default: initialName },
+			{ type: DialogInputType.Checkbox, name: t('检出'), value: initialCheckOut }
+		], t('创建分支'), (values) => {
 			const branchName = <string>values[0], checkOut = <boolean>values[1];
 			if (this.gitBranches.includes(branchName)) {
-				dialog.showTwoButtons('名为 <b><i>' + escapeHtml(branchName) + '</i></b> 的分支已存在,要将其替换为这个新分支吗？', '是,替换已有分支', () => {
-					runAction({ command: 'createBranch', repo: this.currentRepo, branchName: branchName, commitHash: hash, checkout: checkOut, force: true }, '正在创建分支');
-				}, '否,换一个分支名称', () => {
+				dialog.showTwoButtons('名为 <b><i>' + escapeHtml(branchName) + '</i></b> 的分支已存在,要将其替换为这个新分支吗？', t('是,替换已有分支'), () => {
+					runAction({ command: 'createBranch', repo: this.currentRepo, branchName: branchName, commitHash: hash, checkout: checkOut, force: true }, t('正在创建分支'));
+				}, t('否,换一个分支名称'), () => {
 					this.createBranchAction(hash, branchName, checkOut, target);
 				}, target);
 			} else {
-				runAction({ command: 'createBranch', repo: this.currentRepo, branchName: branchName, commitHash: hash, checkout: checkOut, force: false }, '正在创建分支');
+				runAction({ command: 'createBranch', repo: this.currentRepo, branchName: branchName, commitHash: hash, checkout: checkOut, force: false }, t('正在创建分支'));
 			}
 		}, target);
 	}
 
 	private deleteTagAction(refName: string, deleteOnRemote: string | null) {
-		runAction({ command: 'deleteTag', repo: this.currentRepo, tagName: refName, deleteOnRemote: deleteOnRemote }, '正在删除标签');
+		runAction({ command: 'deleteTag', repo: this.currentRepo, tagName: refName, deleteOnRemote: deleteOnRemote }, t('正在删除标签'));
 	}
 
 	private fetchFromRemotesAction() {
-		runAction({ command: 'fetch', repo: this.currentRepo, name: null, prune: this.config.fetchAndPrune, pruneTags: this.config.fetchAndPruneTags }, '正在从远程获取');
+		runAction({ command: 'fetch', repo: this.currentRepo, name: null, prune: this.config.fetchAndPrune, pruneTags: this.config.fetchAndPruneTags }, t('正在从远程获取'));
 	}
 
 	private mergeAction(obj: string, name: string, actionOn: GG.MergeActionOn, target: DialogTarget & (CommitTarget | RefTarget)) {
-		dialog.showForm('确定要将' + actionOnLabel(actionOn) + ' <b><i>' + escapeHtml(name) + '</i></b> 合并到 ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>(当前分支)' : '当前分支') + '吗？', [
-			{ type: DialogInputType.Checkbox, name: '即使可以快进也创建一个新提交', value: this.config.dialogDefaults.merge.noFastForward },
-			{ type: DialogInputType.Checkbox, name: '压缩提交', value: this.config.dialogDefaults.merge.squash, info: '在当前分支上创建一个效果等同于合并此' + actionOnLabel(actionOn) + '的单个提交。' },
-			{ type: DialogInputType.Checkbox, name: '不提交', value: this.config.dialogDefaults.merge.noCommit, info: '合并的变更将被暂存但不提交,以便你在提交前检查或调整合并结果。' }
-		], '是,合并', (values) => {
-			runAction({ command: 'merge', repo: this.currentRepo, obj: obj, actionOn: actionOn, createNewCommit: <boolean>values[0], squash: <boolean>values[1], noCommit: <boolean>values[2] }, '正在合并' + actionOnLabel(actionOn));
+		dialog.showForm(t('确定要将 {0} <b><i>{1}</i></b> 合并到 {2}{3}', [actionOnLabel(actionOn), escapeHtml(name), this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + t('(当前分支)') : t('当前分支'), t('吗？')]), [
+			{ type: DialogInputType.Checkbox, name: t('即使可以快进也创建一个新提交'), value: this.config.dialogDefaults.merge.noFastForward },
+			{ type: DialogInputType.Checkbox, name: t('压缩提交'), value: this.config.dialogDefaults.merge.squash, info: t('在当前分支上创建一个效果等同于合并此') + actionOnLabel(actionOn) + t('的单个提交。') },
+			{ type: DialogInputType.Checkbox, name: t('不提交'), value: this.config.dialogDefaults.merge.noCommit, info: t('合并的变更将被暂存但不提交,以便你在提交前检查或调整合并结果。') }
+		], t('是,合并'), (values) => {
+			runAction({ command: 'merge', repo: this.currentRepo, obj: obj, actionOn: actionOn, createNewCommit: <boolean>values[0], squash: <boolean>values[1], noCommit: <boolean>values[2] }, t('正在合并') + actionOnLabel(actionOn));
 		}, target);
 	}
 
 	private rebaseAction(obj: string, name: string, actionOn: GG.RebaseActionOn, target: DialogTarget & (CommitTarget | RefTarget)) {
-		dialog.showForm('确定要将 ' + (this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>(当前分支)' : '当前分支') + ' 变基到' + actionOnLabel(actionOn) + ' <b><i>' + escapeHtml(name) + '</i></b>吗？', [
-			{ type: DialogInputType.Checkbox, name: '在新终端启动交互式变基', value: this.config.dialogDefaults.rebase.interactive },
-			{ type: DialogInputType.Checkbox, name: '忽略日期', value: this.config.dialogDefaults.rebase.ignoreDate, info: '仅对非交互式变基生效。' }
-		], '是,变基', (values) => {
+		dialog.showForm(t('确定要将 {0} 变基到 {1} <b><i>{2}</i></b>吗？', [this.gitBranchHead !== null ? '<b><i>' + escapeHtml(this.gitBranchHead) + '</i></b>' + t('(当前分支)') : t('当前分支'), actionOnLabel(actionOn), escapeHtml(name)]), [
+			{ type: DialogInputType.Checkbox, name: t('在新终端启动交互式变基'), value: this.config.dialogDefaults.rebase.interactive },
+			{ type: DialogInputType.Checkbox, name: t('忽略日期'), value: this.config.dialogDefaults.rebase.ignoreDate, info: t('仅对非交互式变基生效。') }
+		], t('是,变基'), (values) => {
 			let interactive = <boolean>values[0];
-			runAction({ command: 'rebase', repo: this.currentRepo, obj: obj, actionOn: actionOn, ignoreDate: <boolean>values[1], interactive: interactive }, interactive ? '正在启动交互式变基' : '正在变基到' + actionOnLabel(actionOn));
+			runAction({ command: 'rebase', repo: this.currentRepo, obj: obj, actionOn: actionOn, ignoreDate: <boolean>values[1], interactive: interactive }, interactive ? t('正在启动交互式变基') : t('正在变基到') + actionOnLabel(actionOn));
 		}, target);
 	}
 
@@ -1868,19 +1880,19 @@ class GitGraphView {
 			contextMenu.show([
 				[
 					{
-						title: '日期',
+						title: t('日期'),
 						visible: true,
 						checked: columnWidths[2] !== COLUMN_HIDDEN,
 						onClick: () => toggleColumnState(2, 128)
 					},
 					{
-						title: '作者',
+						title: t('作者'),
 						visible: true,
 						checked: columnWidths[3] !== COLUMN_HIDDEN,
 						onClick: () => toggleColumnState(3, 128)
 					},
 					{
-						title: '提交',
+						title: t('提交'),
 						visible: true,
 						checked: columnWidths[4] !== COLUMN_HIDDEN,
 						onClick: () => toggleColumnState(4, 80)
@@ -1888,19 +1900,19 @@ class GitGraphView {
 				],
 				[
 					{
-						title: '按提交时间排序',
+						title: t('按提交时间排序'),
 						visible: true,
 						checked: commitOrdering === GG.CommitOrdering.Date,
 						onClick: () => changeCommitOrdering(GG.RepoCommitOrdering.Date)
 					},
 					{
-						title: '按作者时间排序',
+						title: t('按作者时间排序'),
 						visible: true,
 						checked: commitOrdering === GG.CommitOrdering.AuthorDate,
 						onClick: () => changeCommitOrdering(GG.RepoCommitOrdering.AuthorDate)
 					},
 					{
-						title: '按拓扑排序',
+						title: t('按拓扑排序'),
 						visible: true,
 						checked: commitOrdering === GG.CommitOrdering.Topological,
 						onClick: () => changeCommitOrdering(GG.RepoCommitOrdering.Topological)
@@ -1977,7 +1989,7 @@ class GitGraphView {
 	}
 
 	private loadMoreCommits() {
-		this.footerElem.innerHTML = '<h2 id="loadingHeader">' + SVG_ICONS.loading + '加载中 ...</h2>';
+		this.footerElem.innerHTML = '<h2 id="loadingHeader">' + SVG_ICONS.loading + t('加载中 ...') + '</h2>';
 		this.maxCommits += this.config.loadMoreCommits;
 		this.saveState();
 		this.requestLoadRepoInfoAndCommits(false, true);
@@ -2215,19 +2227,19 @@ class GitGraphView {
 				contextMenu.show([
 					[
 						{
-							title: '打开 URL',
+							title: t('打开 URL'),
 							visible: isExternalUrl,
 							onClick: () => {
 								openExternal((<HTMLAnchorElement>eventTarget).href);
 							}
 						},
 						{
-							title: '打开内部链接',
+							title: t('打开内部链接'),
 							visible: isInternalUrl,
 							onClick: () => followInternalLink(e)
 						},
 						{
-							title: '复制 URL 到剪贴板',
+							title: t('复制 URL 到剪贴板'),
 							visible: isExternalUrl,
 							onClick: () => {
 								copyTextToClipboard((<HTMLAnchorElement>eventTarget).href);
@@ -2576,7 +2588,7 @@ class GitGraphView {
 		}
 
 		if (expandedCommit.loading) {
-			html += '<div id="cdvLoading">' + SVG_ICONS.loading + ' 正在加载 ' + (expandedCommit.compareWithHash === null ? expandedCommit.commitHash !== UNCOMMITTED ? '提交详情' : '未提交的变更' : '提交对比') + '……</div>';
+			html += '<div id="cdvLoading">' + SVG_ICONS.loading + t(' 正在加载 ') + (expandedCommit.compareWithHash === null ? expandedCommit.commitHash !== UNCOMMITTED ? t('提交详情') : t('未提交的变更') : t('提交对比')) + '……</div>';
 		} else {
 			html += '<div id="cdvSummary">';
 			if (expandedCommit.compareWithHash === null) {
@@ -2598,28 +2610,28 @@ class GitGraphView {
 								? '<span class="' + CLASS_INTERNAL_URL + '" data-type="commit" data-value="' + escapedParent + '" tabindex="-1">' + escapedParent + '</span>'
 								: escapedParent;
 						}).join(', ')
-						: '无';
+						: t('无');
 					html += '<span class="cdvSummaryTop' + (expandedCommit.avatar !== null ? ' withAvatar' : '') + '"><span class="cdvSummaryTopRow"><span class="cdvSummaryKeyValues">'
-						+ '<b>提交:</b>' + escapeHtml(commitDetails.hash) + '<br>'
-						+ '<b>父提交:</b>' + parents + '<br>'
-						+ '<b>作者:</b>' + escapeHtml(commitDetails.author) + (commitDetails.authorEmail !== '' ? ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(commitDetails.authorEmail) + '" tabindex="-1">' + escapeHtml(commitDetails.authorEmail) + '</a>&gt;' : '') + '<br>'
-						+ (commitDetails.authorDate !== commitDetails.committerDate ? '<b>作者日期:</b>' + formatLongDate(commitDetails.authorDate) + '<br>' : '')
-						+ '<b>提交者:</b>' + escapeHtml(commitDetails.committer) + (commitDetails.committerEmail !== '' ? ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(commitDetails.committerEmail) + '" tabindex="-1">' + escapeHtml(commitDetails.committerEmail) + '</a>&gt;' : '') + (commitDetails.signature !== null ? generateSignatureHtml(commitDetails.signature) : '') + '<br>'
-						+ '<b>' + (commitDetails.authorDate !== commitDetails.committerDate ? '提交者' : '') + '日期:</b>' + formatLongDate(commitDetails.committerDate)
+						+ '<b>' + t('提交:') + '</b>' + escapeHtml(commitDetails.hash) + '<br>'
+						+ '<b>' + t('父提交:') + '</b>' + parents + '<br>'
+						+ '<b>' + t('作者:') + '</b>' + escapeHtml(commitDetails.author) + (commitDetails.authorEmail !== '' ? ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(commitDetails.authorEmail) + '" tabindex="-1">' + escapeHtml(commitDetails.authorEmail) + '</a>&gt;' : '') + '<br>'
+						+ (commitDetails.authorDate !== commitDetails.committerDate ? '<b>' + t('作者日期:') + '</b>' + formatLongDate(commitDetails.authorDate) + '<br>' : '')
+						+ '<b>' + t('提交者:') + '</b>' + escapeHtml(commitDetails.committer) + (commitDetails.committerEmail !== '' ? ' &lt;<a class="' + CLASS_EXTERNAL_URL + '" href="mailto:' + escapeHtml(commitDetails.committerEmail) + '" tabindex="-1">' + escapeHtml(commitDetails.committerEmail) + '</a>&gt;' : '') + (commitDetails.signature !== null ? generateSignatureHtml(commitDetails.signature) : '') + '<br>'
+						+ '<b>' + (commitDetails.authorDate !== commitDetails.committerDate ? t('提交者') : '') + t('日期:') + '</b>' + formatLongDate(commitDetails.committerDate)
 						+ '</span>'
 						+ (expandedCommit.avatar !== null ? '<span class="cdvSummaryAvatar"><img src="' + expandedCommit.avatar + '"></span>' : '')
 						+ '</span></span><br><br>' + textFormatter.format(commitDetails.body);
 				} else {
-					html += '显示全部未提交的变更。';
+					html += t('显示全部未提交的变更。');
 				}
 			} else {
 				// Commit comparison should be shown
-				html += '显示从 <b>' + commitOrder.from + '</b> 到 <b>' + (commitOrder.to !== UNCOMMITTED ? commitOrder.to : '未提交的变更') + '</b> 的所有变更。';
+				html += t('显示从 <b>{0}</b> 到 <b>{1}</b> 的所有变更。', [commitOrder.from, commitOrder.to !== UNCOMMITTED ? commitOrder.to : t('未提交的变更')]);
 			}
 			html += '</div><div id="cdvFiles">' + generateFileViewHtml(expandedCommit.fileTree!, expandedCommit.fileChanges!, expandedCommit.lastViewedFile, expandedCommit.contextMenuOpen.fileView, this.getFileViewType(), commitOrder.to === UNCOMMITTED) + '</div><div id="cdvDivider"></div>';
 		}
-		html += '</div><div id="cdvControls"><div id="cdvClose" class="cdvControlBtn" title="关闭">' + SVG_ICONS.close + '</div>' +
-			(!expandedCommit.loading ? '<div id="cdvFileViewTypeTree" class="cdvControlBtn cdvFileViewTypeBtn" title="文件树视图">' + SVG_ICONS.fileTree + '</div><div id="cdvFileViewTypeList" class="cdvControlBtn cdvFileViewTypeBtn" title="文件列表视图">' + SVG_ICONS.fileList + '</div>' : '') +
+		html += '</div><div id="cdvControls"><div id="cdvClose" class="cdvControlBtn" title="' + t('关闭') + '">' + SVG_ICONS.close + '</div>' +
+			(!expandedCommit.loading ? '<div id="cdvFileViewTypeTree" class="cdvControlBtn cdvFileViewTypeBtn" title="' + t('文件树视图') + '">' + SVG_ICONS.fileTree + '</div><div id="cdvFileViewTypeList" class="cdvControlBtn cdvFileViewTypeBtn" title="' + t('文件列表视图') + '">' + SVG_ICONS.fileList + '</div>' : '') +
 			'</div><div class="cdvHeightResize"></div>';
 
 		elem.innerHTML = isDocked ? html : '<td><div class="cdvHeightResize"></div></td><td colspan="' + (this.getNumColumns() - 1) + '">' + html + '</td>';
@@ -2798,7 +2810,7 @@ class GitGraphView {
 			if (lastViewedElem !== null) lastViewedElem.remove();
 			lastViewedElem = document.createElement('span');
 			lastViewedElem.id = 'cdvLastFileViewed';
-			lastViewedElem.title = '上次查看的文件';
+			lastViewedElem.title = t('上次查看的文件');
 			lastViewedElem.innerHTML = SVG_ICONS.eyeOpen;
 			insertBeforeFirstChildWithClass(lastViewedElem, fileElem, 'fileTreeFileAction');
 		}
@@ -2873,8 +2885,8 @@ class GitGraphView {
 			if (expandedCommit === null) return;
 
 			const commitHash = getCommitHashForFile(file, expandedCommit);
-			dialog.showConfirmation('确定要将 <b><i>' + escapeHtml(file.newFilePath) + '</i></b>重置到其在提交 <b><i>' + abbrevCommit(commitHash) + '</i></b>时的状态吗？该文件的所有未提交变更将被覆盖。', '是,重置文件', () => {
-				runAction({ command: 'resetFileToRevision', repo: this.currentRepo, commitHash: commitHash, filePath: file.newFilePath }, '正在重置文件');
+			dialog.showConfirmation(t('确定要将 <b><i>{0}</i></b>重置到其在提交 <b><i>{1}</i></b>时的状态吗？该文件的所有未提交变更将被覆盖。', [escapeHtml(file.newFilePath), abbrevCommit(commitHash)]), t('是,重置文件'), () => {
+				runAction({ command: 'resetFileToRevision', repo: this.currentRepo, commitHash: commitHash, filePath: file.newFilePath }, t('正在重置文件'));
 			}, {
 				type: TargetType.CommitDetailsView,
 				hash: commitHash,
@@ -2954,26 +2966,26 @@ class GitGraphView {
 			contextMenu.show([
 				[
 					{
-						title: '打开文件',
+						title: t('打开文件'),
 						visible: visibility.openFile,
 						onClick: () => triggerOpenFile(file)
 					}
 				],
 				[
 					{
-						title: '将文件重置到此版本' + ELLIPSIS,
+						title: t('将文件重置到此版本') + ELLIPSIS,
 						visible: visibility.resetFileToThisRevision && fileExistsAtThisRevision && expandedCommit.compareWithHash === null,
 						onClick: () => triggerResetFileToRevision(file, fileElem)
 					}
 				],
 				[
 					{
-						title: '复制文件绝对路径到剪贴板',
+						title: t('复制文件绝对路径到剪贴板'),
 						visible: visibility.copyAbsoluteFilePath,
 						onClick: () => triggerCopyFilePath(file, true)
 					},
 					{
-						title: '复制文件相对路径到剪贴板',
+						title: t('复制文件相对路径到剪贴板'),
 						visible: visibility.copyRelativeFilePath,
 						onClick: () => triggerCopyFilePath(file, false)
 					}
@@ -3013,11 +3025,12 @@ function ensureViewDom(viewElem: HTMLElement): void {
 	viewElem.setAttribute('tabindex', '-1');
 	if (document.getElementById('controls') === null) {
 		viewElem.innerHTML = '<div id="controls">' +
-			'<span id="repoControl"><span class="unselectable">仓库: </span><div id="repoDropdown" class="dropdown"></div></span>' +
-			'<span id="branchControl"><span class="unselectable">分支: </span><div id="branchDropdown" class="dropdown"></div></span>' +
-			'<label id="showRemoteBranchesControl"><input type="checkbox" id="showRemoteBranchesCheckbox" tabindex="-1"><span class="customCheckbox"></span>显示远程分支</label>' +
-			'<div id="findBtn" title="查找"></div>' +
-			'<div id="settingsBtn" title="仓库设置"></div>' +
+			'<span id="repoControl"><span class="unselectable">' + t('仓库: ') + '</span><div id="repoDropdown" class="dropdown"></div></span>' +
+			'<span id="branchControl"><span class="unselectable">' + t('分支: ') + '</span><div id="branchDropdown" class="dropdown"></div></span>' +
+			'<label id="showRemoteBranchesControl"><input type="checkbox" id="showRemoteBranchesCheckbox" tabindex="-1"><span class="customCheckbox"></span>' + t('显示远程分支') + '</label>' +
+			'<div id="findBtn" title="' + t('查找') + '"></div>' +
+			'<div id="localeBtn" title="' + t('切换到中文') + '"></div>' +
+			'<div id="settingsBtn" title="' + t('仓库设置') + '"></div>' +
 			'<div id="fetchBtn"></div>' +
 			'<div id="refreshBtn"></div>' +
 			'</div><div id="content"><div id="commitGraph"></div><div id="commitTable"></div></div><div id="footer"></div>';
@@ -3030,7 +3043,7 @@ function ensureViewDom(viewElem: HTMLElement): void {
 /** 本地剪贴板:替代原 copyToClipboard/copyFilePath 命令(worker 端已移除)。 */
 function copyTextToClipboard(text: string): void {
 	void bridgeCopy(text).then((copied) => {
-		if (!copied) console.error('无法复制文本到剪贴板。');
+		if (!copied) console.error(t('无法复制文本到剪贴板。'));
 	});
 }
 
@@ -3048,40 +3061,40 @@ export function init(viewState: unknown): void {
 	setResponseMessageHandler(msg => {
 		switch (msg.command) {
 			case 'addRemote':
-				refreshOrDisplayError(msg.error, '无法添加远程', true);
+				refreshOrDisplayError(msg.error, t('无法添加远程'), true);
 				break;
 			case 'addTag':
 				if (msg.pushToRemote !== null && msg.errors.length === 2 && msg.errors[0] === null && isExtensionErrorInfo(msg.errors[1], GG.ErrorInfoExtensionPrefix.PushTagCommitNotOnRemote)) {
 					gitGraph.refresh(false);
 					handleResponsePushTagCommitNotOnRemote(msg.repo, msg.tagName, [msg.pushToRemote], msg.commitHash, msg.errors[1]!);
 				} else {
-					refreshAndDisplayErrors(msg.errors, '无法添加标签');
+					refreshAndDisplayErrors(msg.errors, t('无法添加标签'));
 				}
 				break;
 			case 'applyStash':
-				refreshOrDisplayError(msg.error, '无法应用贮藏');
+				refreshOrDisplayError(msg.error, t('无法应用贮藏'));
 				break;
 			case 'branchFromStash':
-				refreshOrDisplayError(msg.error, '无法从贮藏创建分支');
+				refreshOrDisplayError(msg.error, t('无法从贮藏创建分支'));
 				break;
 			case 'checkoutBranch':
-				refreshAndDisplayErrors(msg.errors, '无法检出分支' + (msg.pullAfterwards !== null ? '并拉取变更' : ''));
+				refreshAndDisplayErrors(msg.errors, t('无法检出分支') + (msg.pullAfterwards !== null ? t('并拉取变更') : ''));
 				break;
 			case 'checkoutCommit':
-				refreshOrDisplayError(msg.error, '无法检出提交');
+				refreshOrDisplayError(msg.error, t('无法检出提交'));
 				break;
 			case 'cherrypickCommit':
-				refreshAndDisplayErrors(msg.errors, '无法拣选提交');
+				refreshAndDisplayErrors(msg.errors, t('无法拣选提交'));
 				break;
 			case 'cleanUntrackedFiles':
-				refreshOrDisplayError(msg.error, '无法清理未跟踪文件');
+				refreshOrDisplayError(msg.error, t('无法清理未跟踪文件'));
 				break;
 			case 'commitDetails':
 				if (msg.commitDetails !== null) {
 					gitGraph.showCommitDetails(msg.commitDetails, gitGraph.createFileTree(msg.commitDetails.fileChanges, null), msg.avatar, null, null, msg.refresh);
 				} else {
 					gitGraph.closeCommitDetails(true);
-					dialog.showError('无法加载提交详情', msg.error, null, null);
+					dialog.showError(t('无法加载提交详情'), msg.error, null, null);
 				}
 				break;
 			case 'compareCommits':
@@ -3089,14 +3102,14 @@ export function init(viewState: unknown): void {
 					gitGraph.showCommitComparison(msg.commitHash, msg.compareWithHash, msg.fileChanges, gitGraph.createFileTree(msg.fileChanges, null), null, null, msg.refresh);
 				} else {
 					gitGraph.closeCommitComparison(true);
-					dialog.showError('无法加载提交对比', msg.error, null, null);
+					dialog.showError(t('无法加载提交对比'), msg.error, null, null);
 				}
 				break;
 			case 'createBranch':
-				refreshAndDisplayErrors(msg.errors, '无法创建分支');
+				refreshAndDisplayErrors(msg.errors, t('无法创建分支'));
 				break;
 			case 'createPullRequest':
-				finishOrDisplayErrors(msg.errors, '无法创建 Pull Request', () => {
+				finishOrDisplayErrors(msg.errors, t('无法创建 Pull Request'), () => {
 					if (msg.push) {
 						gitGraph.refresh(false);
 					}
@@ -3106,38 +3119,38 @@ export function init(viewState: unknown): void {
 				handleResponseDeleteBranch(msg);
 				break;
 			case 'deleteRemote':
-				refreshOrDisplayError(msg.error, '无法删除远程', true);
+				refreshOrDisplayError(msg.error, t('无法删除远程'), true);
 				break;
 			case 'deleteRemoteBranch':
-				refreshOrDisplayError(msg.error, '无法删除远程分支');
+				refreshOrDisplayError(msg.error, t('无法删除远程分支'));
 				break;
 			case 'deleteTag':
-				refreshOrDisplayError(msg.error, '无法删除标签');
+				refreshOrDisplayError(msg.error, t('无法删除标签'));
 				break;
 			case 'deleteUserDetails':
-				finishOrDisplayErrors(msg.errors, '无法移除 Git 用户信息', () => gitGraph.requestLoadConfig(), true);
+				finishOrDisplayErrors(msg.errors, t('无法移除 Git 用户信息'), () => gitGraph.requestLoadConfig(), true);
 				break;
 			case 'dropCommit':
-				refreshOrDisplayError(msg.error, '无法丢弃提交');
+				refreshOrDisplayError(msg.error, t('无法丢弃提交'));
 				break;
 			case 'dropStash':
-				refreshOrDisplayError(msg.error, '无法丢弃贮藏');
+				refreshOrDisplayError(msg.error, t('无法丢弃贮藏'));
 				break;
 			case 'editRemote':
-				refreshOrDisplayError(msg.error, '无法保存远程更改', true);
+				refreshOrDisplayError(msg.error, t('无法保存远程更改'), true);
 				break;
 			case 'editUserDetails':
-				finishOrDisplayErrors(msg.errors, '无法保存 Git 用户信息', () => gitGraph.requestLoadConfig(), true);
+				finishOrDisplayErrors(msg.errors, t('无法保存 Git 用户信息'), () => gitGraph.requestLoadConfig(), true);
 				break;
 			case 'fetch':
-				refreshOrDisplayError(msg.error, '无法从远程获取');
+				refreshOrDisplayError(msg.error, t('无法从远程获取'));
 				break;
 			case 'fetchAvatar':
 				// worker 返回的已是可直出的图片 data-uri,无需再经 ImageResizer 处理
 				gitGraph.loadAvatar(msg.email, msg.image);
 				break;
 			case 'fetchIntoLocalBranch':
-				refreshOrDisplayError(msg.error, '无法获取到本地分支');
+				refreshOrDisplayError(msg.error, t('无法获取到本地分支'));
 				break;
 			case 'loadCommits':
 				gitGraph.processLoadCommitsResponse(msg);
@@ -3152,28 +3165,28 @@ export function init(viewState: unknown): void {
 				gitGraph.loadRepos(msg.repos, msg.lastActiveRepo, msg.loadViewTo);
 				break;
 			case 'merge':
-				refreshOrDisplayError(msg.error, '无法合并' + actionOnLabel(msg.actionOn));
+				refreshOrDisplayError(msg.error, t('无法合并') + actionOnLabel(msg.actionOn));
 				break;
 			case 'popStash':
-				refreshOrDisplayError(msg.error, '无法弹出贮藏');
+				refreshOrDisplayError(msg.error, t('无法弹出贮藏'));
 				break;
 			case 'pruneRemote':
-				refreshOrDisplayError(msg.error, '无法修剪远程');
+				refreshOrDisplayError(msg.error, t('无法修剪远程'));
 				break;
 			case 'pullBranch':
-				refreshOrDisplayError(msg.error, '无法拉取分支');
+				refreshOrDisplayError(msg.error, t('无法拉取分支'));
 				break;
 			case 'pushBranch':
-				refreshAndDisplayErrors(msg.errors, '无法推送分支', msg.willUpdateBranchConfig);
+				refreshAndDisplayErrors(msg.errors, t('无法推送分支'), msg.willUpdateBranchConfig);
 				break;
 			case 'pushStash':
-				refreshOrDisplayError(msg.error, '无法贮藏未提交的变更');
+				refreshOrDisplayError(msg.error, t('无法贮藏未提交的变更'));
 				break;
 			case 'pushTag':
 				if (msg.errors.length === 1 && isExtensionErrorInfo(msg.errors[0], GG.ErrorInfoExtensionPrefix.PushTagCommitNotOnRemote)) {
 					handleResponsePushTagCommitNotOnRemote(msg.repo, msg.tagName, msg.remotes, msg.commitHash, msg.errors[0]!);
 				} else {
-					refreshAndDisplayErrors(msg.errors, '无法推送标签');
+					refreshAndDisplayErrors(msg.errors, t('无法推送标签'));
 				}
 				break;
 			case 'rebase':
@@ -3184,35 +3197,35 @@ export function init(viewState: unknown): void {
 						gitGraph.refresh(false);
 					}
 				} else {
-					dialog.showError('无法将当前分支变基到' + actionOnLabel(msg.actionOn), msg.error, null, null);
+					dialog.showError(t('无法将当前分支变基到') + actionOnLabel(msg.actionOn), msg.error, null, null);
 				}
 				break;
 			case 'refresh':
 				gitGraph.refresh(false);
 				break;
 			case 'renameBranch':
-				refreshOrDisplayError(msg.error, '无法重命名分支');
+				refreshOrDisplayError(msg.error, t('无法重命名分支'));
 				break;
 			case 'resetFileToRevision':
-				refreshOrDisplayError(msg.error, '无法将文件重置到该版本');
+				refreshOrDisplayError(msg.error, t('无法将文件重置到该版本'));
 				break;
 			case 'resetToCommit':
-				refreshOrDisplayError(msg.error, '无法重置到提交');
+				refreshOrDisplayError(msg.error, t('无法重置到提交'));
 				break;
 			case 'revertCommit':
-				refreshOrDisplayError(msg.error, '无法回退提交');
+				refreshOrDisplayError(msg.error, t('无法回退提交'));
 				break;
 			case 'setGlobalViewState':
-				finishOrDisplayError(msg.error, '无法保存全局视图状态');
+				finishOrDisplayError(msg.error, t('无法保存全局视图状态'));
 				break;
 			case 'setWorkspaceViewState':
-				finishOrDisplayError(msg.error, '无法保存工作区视图状态');
+				finishOrDisplayError(msg.error, t('无法保存工作区视图状态'));
 				break;
 			case 'tagDetails':
 				if (msg.details !== null) {
 					gitGraph.renderTagDetails(msg.tagName, msg.commitHash, msg.details);
 				} else {
-					dialog.showError('无法获取标签详情', msg.error, null, null);
+					dialog.showError(t('无法获取标签详情'), msg.error, null, null);
 				}
 				break;
 		}
@@ -3220,24 +3233,24 @@ export function init(viewState: unknown): void {
 
 	function handleResponseDeleteBranch(msg: GG.ResponseDeleteBranch) {
 		if (msg.errors.length > 0 && msg.errors[0] !== null && msg.errors[0].includes('git branch -D')) {
-			dialog.showConfirmation('分支 <b><i>' + escapeHtml(msg.branchName) + '</i></b> 尚未完全合并。是否要强制删除该分支?', '是,强制删除分支', () => {
-				runAction({ command: 'deleteBranch', repo: msg.repo, branchName: msg.branchName, forceDelete: true, deleteOnRemotes: msg.deleteOnRemotes }, '正在删除分支');
+			dialog.showConfirmation(t('分支 <b><i>{0}</i></b> 尚未完全合并。是否要强制删除该分支?', [escapeHtml(msg.branchName)]), t('是,强制删除分支'), () => {
+				runAction({ command: 'deleteBranch', repo: msg.repo, branchName: msg.branchName, forceDelete: true, deleteOnRemotes: msg.deleteOnRemotes }, t('正在删除分支'));
 			}, { type: TargetType.Repo });
 		} else {
-			refreshAndDisplayErrors(msg.errors, '无法删除分支');
+			refreshAndDisplayErrors(msg.errors, t('无法删除分支'));
 		}
 	}
 
 	function handleResponsePushTagCommitNotOnRemote(repo: string, tagName: string, remotes: string[], commitHash: string, error: string) {
 		const remotesNotContainingCommit: string[] = parseExtensionErrorInfo(error, GG.ErrorInfoExtensionPrefix.PushTagCommitNotOnRemote);
 
-		const html = '<span class="dialogAlert">' + SVG_ICONS.alert + '警告: 提交不在远程上' + (remotesNotContainingCommit.length > 1 ? '(多个远程)' : '') + ' </span><br>' +
+		const html = '<span class="dialogAlert">' + SVG_ICONS.alert + t('警告: 提交不在远程上') + (remotesNotContainingCommit.length > 1 ? t('(多个远程)') : '') + ' </span><br>' +
 			'<span class="messageContent">' +
-			'<p style="margin:0 0 6px 0;">标签 <b><i>' + escapeHtml(tagName) + '</i></b> 所在的提交不在以下远程的任何已知分支上: ' + formatCommaSeparatedList(remotesNotContainingCommit.map((remote) => '<b><i>' + escapeHtml(remote) + '</i></b>')) + '。</p>' +
-			'<p style="margin:0;">是否仍要将该标签推送到远程 ' + formatCommaSeparatedList(remotes.map((remote) => '<b><i>' + escapeHtml(remote) + '</i></b>')) + '?</p>' +
+			'<p style="margin:0 0 6px 0;">' + t('标签 <b><i>{0}</i></b> 所在的提交不在以下远程的任何已知分支上: {1}。', [escapeHtml(tagName), formatCommaSeparatedList(remotesNotContainingCommit.map((remote) => '<b><i>' + escapeHtml(remote) + '</i></b>'))]) + '</p>' +
+			'<p style="margin:0;">' + t('是否仍要将该标签推送到远程 {0}?', [formatCommaSeparatedList(remotes.map((remote) => '<b><i>' + escapeHtml(remote) + '</i></b>'))]) + '</p>' +
 			'</span>';
 
-		dialog.showForm(html, [{ type: DialogInputType.Checkbox, name: '总是继续', value: false }], '继续推送', (values) => {
+		dialog.showForm(html, [{ type: DialogInputType.Checkbox, name: t('总是继续'), value: false }], t('继续推送'), (values) => {
 			if (<boolean>values[0]) {
 				updateGlobalViewState('pushTagSkipRemoteCheck', true);
 			}
@@ -3248,8 +3261,8 @@ export function init(viewState: unknown): void {
 				remotes: remotes,
 				commitHash: commitHash,
 				skipRemoteCheck: true
-			}, '正在推送标签');
-		}, { type: TargetType.Repo }, '取消', null, true);
+			}, t('正在推送标签'));
+		}, { type: TargetType.Repo }, t('取消'), null, true);
 	}
 
 	function refreshOrDisplayError(error: GG.ErrorInfo, errorMessage: string, configChanges: boolean = false) {
@@ -3389,17 +3402,17 @@ function generateFileTreeLeafHtml(name: string, leaf: FileTreeLeaf, gitFiles: Re
 		const textFile = fileTreeFile.additions !== null && fileTreeFile.deletions !== null;
 		const diffPossible = fileTreeFile.type === GG.GitFileStatus.Untracked || textFile;
 		const changeTypeMessage = GIT_FILE_CHANGE_TYPES[fileTreeFile.type] + (fileTreeFile.type === GG.GitFileStatus.Renamed ? ' (' + escapeHtml(fileTreeFile.oldFilePath) + ' → ' + escapeHtml(fileTreeFile.newFilePath) + ')' : '');
-		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeFileRecord' + (leaf.index === fileContextMenuOpen ? ' ' + CLASS_CONTEXT_MENU_ACTIVE : '') + '" data-index="' + leaf.index + '"><span class="fileTreeFile' + (diffPossible ? ' gitDiffPossible' : '') + (leaf.reviewed ? '' : ' ' + CLASS_PENDING_REVIEW) + '" title="' + (fileTreeFile.type !== GG.GitFileStatus.Deleted ? '点击打开文件' : '文件已删除,无法打开') + ' • ' + changeTypeMessage + '"><span class="fileTreeFileIcon">' + SVG_ICONS.file + '</span><span class="gitFileName ' + fileTreeFile.type + '">' + escapedName + '</span></span>' +
+		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeFileRecord' + (leaf.index === fileContextMenuOpen ? ' ' + CLASS_CONTEXT_MENU_ACTIVE : '') + '" data-index="' + leaf.index + '"><span class="fileTreeFile' + (diffPossible ? ' gitDiffPossible' : '') + (leaf.reviewed ? '' : ' ' + CLASS_PENDING_REVIEW) + '" title="' + (fileTreeFile.type !== GG.GitFileStatus.Deleted ? t('点击打开文件') : t('文件已删除,无法打开')) + ' • ' + changeTypeMessage + '"><span class="fileTreeFileIcon">' + SVG_ICONS.file + '</span><span class="gitFileName ' + fileTreeFile.type + '">' + escapedName + '</span></span>' +
 			(initialState.config.enhancedAccessibility ? '<span class="fileTreeFileType" title="' + changeTypeMessage + '">' + fileTreeFile.type + '</span>' : '') +
-			(fileTreeFile.type !== GG.GitFileStatus.Added && fileTreeFile.type !== GG.GitFileStatus.Untracked && fileTreeFile.type !== GG.GitFileStatus.Deleted && textFile ? '<span class="fileTreeFileAddDel">(<span class="fileTreeFileAdd" title="新增 ' + fileTreeFile.additions + ' 行">+' + fileTreeFile.additions + '</span>|<span class="fileTreeFileDel" title="删除 ' + fileTreeFile.deletions + ' 行">-' + fileTreeFile.deletions + '</span>)</span>' : '') +
-			(fileTreeFile.newFilePath === lastViewedFile ? '<span id="cdvLastFileViewed" title="上次查看的文件">' + SVG_ICONS.eyeOpen + '</span>' : '') +
-			'<span class="copyGitFile fileTreeFileAction" title="复制文件绝对路径到剪贴板">' + SVG_ICONS.copy + '</span>' +
+			(fileTreeFile.type !== GG.GitFileStatus.Added && fileTreeFile.type !== GG.GitFileStatus.Untracked && fileTreeFile.type !== GG.GitFileStatus.Deleted && textFile ? '<span class="fileTreeFileAddDel">(<span class="fileTreeFileAdd" title="' + t('新增 {0} 行', [fileTreeFile.additions]) + '">+' + fileTreeFile.additions + '</span>|<span class="fileTreeFileDel" title="' + t('删除 {0} 行', [fileTreeFile.deletions]) + '">-' + fileTreeFile.deletions + '</span>)</span>' : '') +
+			(fileTreeFile.newFilePath === lastViewedFile ? '<span id="cdvLastFileViewed" title="' + t('上次查看的文件') + '">' + SVG_ICONS.eyeOpen + '</span>' : '') +
+			'<span class="copyGitFile fileTreeFileAction" title="' + t('复制文件绝对路径到剪贴板') + '">' + SVG_ICONS.copy + '</span>' +
 			(fileTreeFile.type !== GG.GitFileStatus.Deleted
-				? '<span class="openGitFile fileTreeFileAction" title="打开文件">' + SVG_ICONS.openFile + '</span>'
+				? '<span class="openGitFile fileTreeFileAction" title="' + t('打开文件') + '">' + SVG_ICONS.openFile + '</span>'
 				: ''
 			) + '</span></li>';
 	} else {
-		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeRepo" data-path="' + encodeURIComponent(leaf.path) + '" title="点击查看仓库"><span class="fileTreeRepoIcon">' + SVG_ICONS.closedFolder + '</span>' + escapedName + '</span></li>';
+		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeRepo" data-path="' + encodeURIComponent(leaf.path) + '" title="' + t('点击查看仓库') + '"><span class="fileTreeRepoIcon">' + SVG_ICONS.closedFolder + '</span>' + escapedName + '</span></li>';
 	}
 }
 
@@ -3623,11 +3636,11 @@ function abbrevCommit(commitHash: string) {
 function actionOnLabel(actionOn: GG.MergeActionOn | GG.RebaseActionOn): string {
 	switch (actionOn) {
 		case GG.MergeActionOn.Branch:
-			return '分支';
+			return t('分支');
 		case GG.MergeActionOn.RemoteTrackingBranch:
-			return '远程分支';
+			return t('远程分支');
 		case GG.MergeActionOn.Commit:
-			return '提交';
+			return t('提交');
 		default:
 			return actionOn;
 	}
@@ -3764,8 +3777,8 @@ function findCommitElemWithId(elems: HTMLCollectionOf<HTMLElement>, id: number |
 
 function generateSignatureHtml(signature: GG.GitSignature) {
 	return '<span class="signatureInfo ' + signature.status + '" title="' + GIT_SIGNATURE_STATUS_DESCRIPTIONS[signature.status] + ':'
-		+ ' 签名者 ' + escapeHtml(signature.signer !== '' ? signature.signer : '<未知>')
-		+ ' (GPG 密钥 ID: ' + escapeHtml(signature.key !== '' ? signature.key : '<未知>') + ')">'
+		+ t(' 签名者 ') + escapeHtml(signature.signer !== '' ? signature.signer : t('<未知>'))
+		+ t(' (GPG 密钥 ID: ') + escapeHtml(signature.key !== '' ? signature.key : t('<未知>')) + ')">'
 		+ (signature.status === GG.GitSignatureStatus.GoodAndValid
 			? SVG_ICONS.passed
 			: signature.status === GG.GitSignatureStatus.Bad

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { alterClass, CLASS_SELECTED, escapeHtml, formatCommaSeparatedList, SVG_ICONS } from './utils';
 
 interface DropdownOption {
@@ -51,14 +52,14 @@ class Dropdown {
 
 		this.filterInput = filter.appendChild(document.createElement('input'));
 		this.filterInput.className = 'dropdownFilterInput';
-		this.filterInput.placeholder = '筛选' + dropdownType + '...';
+		this.filterInput.placeholder = t('筛选{0}...', [dropdownType]);
 
 		this.optionsElem = this.menuElem.appendChild(document.createElement('div'));
 		this.optionsElem.className = 'dropdownOptions';
 
 		this.noResultsElem = this.menuElem.appendChild(document.createElement('div'));
 		this.noResultsElem.className = 'dropdownNoResults';
-		this.noResultsElem.innerHTML = '未找到结果。';
+		this.noResultsElem.innerHTML = t('未找到结果。');
 
 		this.currentValueElem = this.elem.appendChild(document.createElement('div'));
 		this.currentValueElem.className = 'dropdownCurrentValue';
