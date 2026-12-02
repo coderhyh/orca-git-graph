@@ -2,14 +2,26 @@
 	"manifestVersion": 2,
 	"id": "git-graph",
 	"name": "Orca Git Graph",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "以图形方式查看仓库的 Git 提交历史,并查看提交详情与文件差异。(Orca Git Graph)",
 	"author": {
 		"name": "Git Graph Contributors"
 	},
-	"repository": "https://github.com/mhutchie/vscode-git-graph",
+	"repository": "https://github.com/coderhyh/orca-git-graph",
 	"license": "LicenseRef-Custom",
 	"icon": "resources/icon.png",
+	"cover": {
+		"path": "resources/cover.png",
+		"alt": "Orca Git Graph 运行截图:仓库提交历史的图形视图与提交详情面板"
+	},
+	"screenshots": [
+		{
+			"path": "resources/cover.png",
+			"alt": "Orca Git Graph 运行截图:仓库提交历史的图形视图与提交详情面板",
+			"caption": "提交图形视图与提交详情",
+			"theme": "dark"
+		}
+	],
 	"engines": {
 		"orca": ">=1.4.286"
 	},
