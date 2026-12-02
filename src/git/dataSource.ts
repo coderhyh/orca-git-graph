@@ -1391,11 +1391,11 @@ export class DataSource extends Disposable {
 				if (fields.length !== 3) break;
 				if (fields[2] !== '') {
 					// Add, Modify, or Delete
-					records.push({ filePath: getPathFromStr(fields[2]), additions: parseInt(fields[0]), deletions: parseInt(fields[1]) });
+					records.push({ filePath: getPathFromStr(fields[2]), additions: parseNumStat(fields[0]), deletions: parseNumStat(fields[1]) });
 					i += 1;
 				} else {
 					// Rename
-					records.push({ filePath: getPathFromStr(output[i + 2]), additions: parseInt(fields[0]), deletions: parseInt(fields[1]) });
+					records.push({ filePath: getPathFromStr(output[i + 2]), additions: parseNumStat(fields[0]), deletions: parseNumStat(fields[1]) });
 					i += 3;
 				}
 			}
@@ -1863,8 +1863,17 @@ interface DiffNameStatusRecord {
 
 interface DiffNumStatRecord {
 	filePath: string;
-	additions: number;
-	deletions: number;
+	additions: number | null;
+	deletions: number | null;
+}
+
+/**
+ * 解析 `git diff --numstat` 的行数字段:二进制文件输出 "-",解析为 null
+ * (frame 端以 additions/deletions 为 null 标记非文本文件;NaN 无法通过 Orca host 的 JSON 校验)。
+ */
+function parseNumStat(value: string): number | null {
+	const n = parseInt(value);
+	return Number.isNaN(n) ? null : n;
 }
 
 interface GitBranchData {
