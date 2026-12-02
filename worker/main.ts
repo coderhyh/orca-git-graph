@@ -3,7 +3,7 @@
  */
 import type { OrcaWorkerApi } from 'orca/worker';
 import type * as GG from '../src/types';
-import { getBootstrap, handleMessage, openGitGraphView } from './handlers';
+import { getBootstrap, handleMessage, openGitGraphView, startCommitWatcher } from './handlers';
 
 /** worker 支持的命令清单(与 web 端 sendMessage 的命令名一一对应)。 */
 const COMMANDS: readonly string[] = [
@@ -72,4 +72,5 @@ export default function activate(orca: OrcaWorkerApi): void {
 	for (const command of COMMANDS) {
 		handleCommand(orca, command, async (input) => handleMessage(orca, input as GG.RequestMessage));
 	}
+	startCommitWatcher(orca);
 }

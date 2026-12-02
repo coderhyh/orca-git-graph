@@ -117,3 +117,8 @@ export function onWorkspaceChanged(handler: () => void): void {
 	orca.on('workspace.created', () => handler());
 	orca.on('workspace.removed', () => handler());
 }
+
+/** 订阅 worker 的仓库变化通知(worker 定期检查 HEAD/stash,变化时 post repo.refresh)。 */
+export function onRepoRefresh(handler: (repo: string) => void): void {
+	orca.plugin.on('repo.refresh', (payload) => handler(payload.repo));
+}

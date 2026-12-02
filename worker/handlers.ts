@@ -5,6 +5,7 @@
  * 视图配置改为固定默认值(无 VS Code 设置系统);头像不访问网络,由 email 本地生成 SVG;
  * 状态持久化见 ./storage.ts;仓库列表来自 orca.host.call('workspace.list')。
  */
+import * as cp from 'child_process';
 import * as fs from 'fs';
 import type { OrcaWorkerApi } from 'orca/worker';
 import * as path from 'path';
@@ -317,6 +318,49 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	const filePath = path.join(dir, displayName + '.gitgraph');
 	fs.writeFileSync(filePath, JSON.stringify({ plugin: 'git-graph', repo: repoPath }, null, '\t') + '\n');
 	await orca.host.call('editor.open', { workspaceId: workspaceId, path: path.relative(repoPath, filePath) });
+}
+
+
+/* 自动刷新:定期检查当前仓库的 HEAD/stash 是否变化,变化时广播 repo.refresh(对应原版的仓库文件监视)。 */
+
+const COMMIT_POLL_INTERVAL_MS = 5000;
+
+/**
+ * 启动当前仓库的提交变化监视。worker 常驻运行期间每 5 秒读取一次 HEAD 指向与 stash 列表,
+ * 与上次签名不同(新提交/检出/合并/变基/贮藏增删)则向所有打开的 Git Graph 页签广播 repo.refresh。
+ * 局限:在仓库外打 tag 等不移 HEAD 的操作不会触发刷新。
+ */
+export function startCommitWatcher(orca: OrcaWorkerApi): void {
+	let lastSignature: { repo: string; value: string } | null = null;
+	setInterval(() => {
+		void (async () => {
+			const repo = currentRepo;
+			if (typeof repo !== 'string' || repo === '') return;
+			const value = await readRepoSignature(repo);
+			if (value === null) return;
+			if (lastSignature !== null && lastSignature.repo === repo && lastSignature.value !== value) {
+				orca.panels.post('repo.refresh', { repo: repo });
+			}
+			lastSignature = { repo: repo, value: value };
+		})();
+	}, COMMIT_POLL_INTERVAL_MS);
+}
+
+/** 读取仓库的变化签名(HEAD 指向 + stash 列表);仓库不可读(如空仓库)时返回 null。 */
+async function readRepoSignature(repo: string): Promise<string | null> {
+	const head = await execGit(repo, ['rev-parse', 'HEAD']);
+	if (head === null) return null;
+	const stashes = await execGit(repo, ['stash', 'list', '--format=%H']);
+	return head + '\n' + (stashes ?? '');
+}
+
+/** 在仓库目录执行 git 命令并返回 stdout;失败(命令不存在/空仓库等)返回 null。 */
+function execGit(repo: string, args: string[]): Promise<string | null> {
+	return new Promise((resolve) => {
+		cp.execFile('git', ['-C', repo, ...args], { maxBuffer: 1024 * 1024 }, (err, stdout) => {
+			resolve(err === null ? stdout.toString() : null);
+		});
+	});
 }
 
 

@@ -60,7 +60,7 @@ import { Dropdown, DropdownOption } from './dropdown';
 import { SettingsWidget } from './settingsWidget';
 import { CLASS_EXTERNAL_URL, CLASS_INTERNAL_URL, generateIssueLinkFromMatch, isExternalUrlElem, isInternalUrlElem, isUrlElem, IssueLinking, parseIssueLinkingConfig, TextFormatter } from './textFormatter';
 import { TargetType } from './globalEnums';
-import { copyToClipboard as bridgeCopy, openExternal, setResponseMessageHandler, setViewState } from './bridge';
+import { copyToClipboard as bridgeCopy, onRepoRefresh, openExternal, setResponseMessageHandler, setViewState } from './bridge';
 import * as GG from '../src/types';
 
 class GitGraphView {
@@ -169,6 +169,13 @@ class GitGraphView {
 			}
 		});
 		this.renderRefreshButton();
+
+		/* worker 检测到当前仓库变化(新提交/检出/合并/贮藏增删)时自动刷新(hard=false 保持列表不闪烁) */
+		onRepoRefresh((repo) => {
+			if (repo === this.currentRepo && !this.currentRepoLoading) {
+				this.refresh(false);
+			}
+		});
 
 		this.findWidget = new FindWidget(this);
 		this.settingsWidget = new SettingsWidget(this);
