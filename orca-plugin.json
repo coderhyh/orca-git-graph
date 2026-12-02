@@ -1,0 +1,59 @@
+{
+	"manifestVersion": 2,
+	"id": "git-graph",
+	"name": "Git Graph",
+	"version": "0.1.0",
+	"description": "以图形方式查看仓库的 Git 提交历史,并查看提交详情与文件差异。",
+	"author": {
+		"name": "Git Graph Contributors"
+	},
+	"repository": "https://github.com/mhutchie/vscode-git-graph",
+	"license": "LicenseRef-Custom",
+	"icon": "resources/icon.png",
+	"engines": {
+		"orca": ">=1.4.286"
+	},
+	"execution": "trusted-worker",
+	"pluginApi": 1,
+	"main": "worker/main.ts",
+	"capabilities": [
+		{
+			"kind": "workspace:read"
+		},
+		{
+			"kind": "workspace:write"
+		},
+		{
+			"kind": "storage:own"
+		}
+	],
+	"contributes": {
+		"commands": [
+			{
+				"id": "git-graph.open",
+				"title": "Git Graph: 打开当前项目的提交图",
+				"when": "workspace"
+			}
+		],
+		"statusBarItems": [
+			{
+				"id": "open-git-graph",
+				"text": "Git Graph",
+				"icon": "branch",
+				"tooltip": "打开当前项目的 Git Graph 提交图",
+				"command": "git-graph.open"
+			}
+		],
+		"customEditors": [
+			{
+				"id": "gitgraph",
+				"title": "Git Graph",
+				"extensions": [
+					".gitgraph"
+				],
+				"entry": "editor/main.ts",
+				"frame": "isolated"
+			}
+		]
+	}
+}

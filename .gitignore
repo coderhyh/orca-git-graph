@@ -1,5 +1,4 @@
-coverage
-media
 node_modules
-out
+.orca/
 *.vsix
+coverage

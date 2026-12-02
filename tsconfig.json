@@ -1,0 +1,8 @@
+{
+	"extends": "./.orca/types/tsconfig.json",
+	"include": [
+		"editor",
+		"src/protocol.ts",
+		"src/types.ts"
+	]
+}
