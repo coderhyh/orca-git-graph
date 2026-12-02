@@ -10,11 +10,18 @@
 
 ### 安装
 
-从本地目录安装到 Orca:
+从官方插件目录安装(推荐,已收录至 [orca.dev](https://orca.dev/plugins/coderhyh/orca-git-graph)):
+
+```bash
+orca plugin install coderhyh/orca-git-graph --json
+# 不带版本时安装最新的 vX.Y.Z 版本 tag;含可执行代码的插件首次安装会返回
+# approval_required,按提示加 --approve <fingerprint> 重跑
+```
+
+从本地目录安装:
 
 ```bash
 orca plugin install /path/to/orca-git-graph --json
-# 含可执行代码的插件首次安装会返回 approval_required,按提示加 --approve <fingerprint> 重跑
 ```
 
 开发调试时推荐用开发模式加载(改动后自动热重载):
