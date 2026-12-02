@@ -2856,6 +2856,11 @@ class GitGraphView {
 			copyTextToClipboard(absolute ? this.currentRepo + '/' + file.newFilePath : file.newFilePath);
 		};
 
+		const triggerOpenFile = (file: GG.GitFileChange) => {
+			// 原 VS Code 版经命令在编辑器打开工作文件;Orca 版由 worker 调 host 的 editor.open 实现
+			sendMessage({ command: 'openFile', repo: this.currentRepo, hash: '', filePath: file.newFilePath });
+		};
+
 		const triggerResetFileToRevision = (file: GG.GitFileChange, fileElem: HTMLElement) => {
 			const expandedCommit = this.expandedCommit;
 			if (expandedCommit === null) return;
@@ -2899,6 +2904,25 @@ class GitGraphView {
 			triggerCopyFilePath(getFileOfFileElem(expandedCommit.fileChanges, fileElem), true);
 		});
 
+		/* 点击文件名区域或"打开文件"图标,经 worker 调 host editor.open 打开工作区文件 */
+		const triggerOpenFileFromEvent = (e: Event) => {
+			const expandedCommit = this.expandedCommit;
+			if (expandedCommit === null || expandedCommit.fileChanges === null || e.target === null) return;
+
+			const fileElem = getFileElemOfEventTarget(e.target);
+			if (fileElem === null) return;
+			triggerOpenFile(getFileOfFileElem(expandedCommit.fileChanges, fileElem));
+		};
+		addListenerToClass('fileTreeFile', 'click', (e) => {
+			// 右侧操作图标有自己的 handler,排除避免重复触发
+			if (e.target === null || (<Element>e.target).closest('.fileTreeFileAction') !== null) return;
+			triggerOpenFileFromEvent(e);
+		});
+		addListenerToClass('openGitFile', 'click', (e) => {
+			handledEvent(e);
+			triggerOpenFileFromEvent(e);
+		});
+
 		addListenerToClass('fileTreeFileRecord', 'contextmenu', (e: Event) => {
 			handledEvent(e);
 			const expandedCommit = this.expandedCommit;
@@ -2921,6 +2945,13 @@ class GitGraphView {
 			const visibility = this.config.contextMenuActionsVisibility.commitDetailsViewFile;
 
 			contextMenu.show([
+				[
+					{
+						title: '打开文件',
+						visible: visibility.openFile,
+						onClick: () => triggerOpenFile(file)
+					}
+				],
 				[
 					{
 						title: '将文件重置到此版本' + ELLIPSIS,
@@ -3351,14 +3382,13 @@ function generateFileTreeLeafHtml(name: string, leaf: FileTreeLeaf, gitFiles: Re
 		const textFile = fileTreeFile.additions !== null && fileTreeFile.deletions !== null;
 		const diffPossible = fileTreeFile.type === GG.GitFileStatus.Untracked || textFile;
 		const changeTypeMessage = GIT_FILE_CHANGE_TYPES[fileTreeFile.type] + (fileTreeFile.type === GG.GitFileStatus.Renamed ? ' (' + escapeHtml(fileTreeFile.oldFilePath) + ' → ' + escapeHtml(fileTreeFile.newFilePath) + ')' : '');
-		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeFileRecord' + (leaf.index === fileContextMenuOpen ? ' ' + CLASS_CONTEXT_MENU_ACTIVE : '') + '" data-index="' + leaf.index + '"><span class="fileTreeFile' + (diffPossible ? ' gitDiffPossible' : '') + (leaf.reviewed ? '' : ' ' + CLASS_PENDING_REVIEW) + '" title="' + (diffPossible ? '点击查看差异' : '无法查看差异' + (fileTreeFile.type !== GG.GitFileStatus.Deleted ? ' (这是一个二进制文件)' : '')) + ' • ' + changeTypeMessage + '"><span class="fileTreeFileIcon">' + SVG_ICONS.file + '</span><span class="gitFileName ' + fileTreeFile.type + '">' + escapedName + '</span></span>' +
+		return '<li data-pathseg="' + encodedName + '"><span class="fileTreeFileRecord' + (leaf.index === fileContextMenuOpen ? ' ' + CLASS_CONTEXT_MENU_ACTIVE : '') + '" data-index="' + leaf.index + '"><span class="fileTreeFile' + (diffPossible ? ' gitDiffPossible' : '') + (leaf.reviewed ? '' : ' ' + CLASS_PENDING_REVIEW) + '" title="' + (fileTreeFile.type !== GG.GitFileStatus.Deleted ? '点击打开文件' : '文件已删除,无法打开') + ' • ' + changeTypeMessage + '"><span class="fileTreeFileIcon">' + SVG_ICONS.file + '</span><span class="gitFileName ' + fileTreeFile.type + '">' + escapedName + '</span></span>' +
 			(initialState.config.enhancedAccessibility ? '<span class="fileTreeFileType" title="' + changeTypeMessage + '">' + fileTreeFile.type + '</span>' : '') +
 			(fileTreeFile.type !== GG.GitFileStatus.Added && fileTreeFile.type !== GG.GitFileStatus.Untracked && fileTreeFile.type !== GG.GitFileStatus.Deleted && textFile ? '<span class="fileTreeFileAddDel">(<span class="fileTreeFileAdd" title="新增 ' + fileTreeFile.additions + ' 行">+' + fileTreeFile.additions + '</span>|<span class="fileTreeFileDel" title="删除 ' + fileTreeFile.deletions + ' 行">-' + fileTreeFile.deletions + '</span>)</span>' : '') +
 			(fileTreeFile.newFilePath === lastViewedFile ? '<span id="cdvLastFileViewed" title="上次查看的文件">' + SVG_ICONS.eyeOpen + '</span>' : '') +
 			'<span class="copyGitFile fileTreeFileAction" title="复制文件绝对路径到剪贴板">' + SVG_ICONS.copy + '</span>' +
 			(fileTreeFile.type !== GG.GitFileStatus.Deleted
-				? (diffPossible && !isUncommitted ? '<span class="viewGitFileAtRevision fileTreeFileAction" title="查看此版本的文件">' + SVG_ICONS.commit + '</span>' : '') +
-				'<span class="openGitFile fileTreeFileAction" title="打开文件">' + SVG_ICONS.openFile + '</span>'
+				? '<span class="openGitFile fileTreeFileAction" title="打开文件">' + SVG_ICONS.openFile + '</span>'
 				: ''
 			) + '</span></li>';
 	} else {

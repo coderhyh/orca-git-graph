@@ -88,6 +88,21 @@ export function openExternal(url: string): void {
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {
+	/* execCommand('copy') 虽已废弃,但在未授予 clipboard-write 权限的 webview 中常是唯一可用途径,
+	 * 且必须在用户手势内同步调用,故放在异步剪贴板 API 之前尝试。 */
+	try {
+		const ta = document.createElement('textarea');
+		ta.value = text;
+		ta.setAttribute('readonly', '');
+		ta.style.position = 'fixed';
+		ta.style.opacity = '0';
+		document.body.appendChild(ta);
+		ta.select();
+		ta.setSelectionRange(0, text.length);
+		const ok = document.execCommand('copy');
+		ta.remove();
+		if (ok) return true;
+	} catch { /* 降级到异步剪贴板 API */ }
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;

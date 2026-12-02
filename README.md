@@ -6,7 +6,24 @@
 
 ![Git Graph](resources/demo.gif)
 
-## 使用
+## 安装与使用
+
+### 安装
+
+从本地目录安装到 Orca:
+
+```bash
+orca plugin install /path/to/orca-git-graph --json
+# 含可执行代码的插件首次安装会返回 approval_required,按提示加 --approve <fingerprint> 重跑
+```
+
+开发调试时推荐用开发模式加载(改动后自动热重载):
+
+```bash
+orca plugin dev load . --json
+```
+
+### 使用
 
 1. 点击 Orca 标签栏的 **`+` 菜单**(或命令面板),选择 **Git Graph**,即可新建一个 Git Graph 页签。
 2. 顶部下拉可切换仓库(Orca workspace 中的 Git 仓库)与分支过滤。
@@ -16,7 +33,7 @@
 
 * 提交图形视图:本地/远程分支、标签、HEAD、未提交变更
 * 分支过滤下拉、远程分支显示开关
-* 提交详情:完整消息、作者、日期、变更文件(新增/修改/删除/重命名标记与增删行数)
+* 提交详情:完整消息、作者、日期、变更文件(新增/修改/删除/重命名标记与增删行数);点击变更文件可在 Orca 中打开工作区文件
 * 提交对比视图
 * 查找提交(支持正则与大小写)
 * Git 操作:检出/创建/删除/重命名分支,添加/删除/推送标签,合并/变基/回退/拣选,贮藏管理,获取/拉取/推送等(通过提交/分支/标签的右键菜单)
@@ -45,17 +62,20 @@ src/
 ## 开发
 
 ```bash
-npm install                        # 安装类型依赖
+npm install                        # 安装类型依赖(typescript、@types/node)
+orca plugin types .                # 生成 Orca API 类型到 .orca/types/(必须先执行,见下方说明)
 npm run typecheck                  # TypeScript 检查(editor + worker 双 tsconfig)
 orca plugin dev watch . --check --json   # 开发热重载(首次加载需批准权限)
 orca plugin shot . --editor <file>.gitgraph --json   # 截图验证
 orca plugin check . --json         # 静态检查
 ```
 
+> **注意**:`.orca/` 是 `orca` CLI 的本地工具产物(类型定义、截图等),已在 `.gitignore` 中忽略、不会随仓库推送,插件运行与发布也不依赖它。但 `tsconfig.json` 通过 `extends` 引用了 `.orca/types/tsconfig.json`,因此**克隆仓库后必须先运行 `orca plugin types .` 生成类型**,否则 `npm run typecheck` 会失败。`orca plugin dev load` 也会自动生成该目录。
+
 ## 与原版的功能差异
 
 * 头像:不访问网络,使用本地生成的首字母头像
-* 文件差异查看:原版调用 VS Code Diff 编辑器,本版暂未内置差异查看器(计划迭代)
+* 文件差异查看:原版调用 VS Code Diff 编辑器,本版暂未内置差异查看器(计划迭代);点击变更文件可在 Orca 中打开工作区文件替代
 * Code Review、VS Code 集成终端/源代码管理跳转、扩展设置项:已移除
 * 仓库发现:来自 Orca 的 workspace 列表(而非工作区递归扫描)
 

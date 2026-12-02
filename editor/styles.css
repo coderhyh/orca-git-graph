@@ -596,7 +596,7 @@ code{
 	margin-left:8px;
 	opacity:0;
 }
-.fileTreeFileAction.viewGitFileAtRevision, .fileTreeFileAction.openGitFile{
+.fileTreeFileAction.openGitFile{
 	margin-left:6px;
 }
 .fileTreeFileRecord:hover .fileTreeFileAction, .fileTreeFileRecord.contextMenuActive .fileTreeFileAction, .fileTreeFileRecord.dialogActive .fileTreeFileAction{
@@ -637,7 +637,7 @@ svg.openFolderIcon, svg.closedFolderIcon, svg.fileIcon{
 .fileTreeFile .gitFileName.D{
 	color:var(--orca-destructive);
 }
-.fileTreeFile.gitDiffPossible{
+.fileTreeFile{
 	cursor:pointer;
 }
 .fileTreeFileAddDel, .fileTreeFileType{

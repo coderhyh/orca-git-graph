@@ -40,6 +40,7 @@ const COMMANDS: readonly string[] = [
 	'fetch',
 	'fetchIntoLocalBranch',
 	'merge',
+	'openFile',
 	'popStash',
 	'pruneRemote',
 	'pullBranch',

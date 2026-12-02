@@ -3,7 +3,8 @@
  * 命令沿用原 Git Graph 的消息协议:
  *   - 请求:GG.RequestMessage(command 字段 + 参数)作为 plugin.request 的 input
  *   - 响应:同名 command 的 GG.ResponseMessage(refreshId/结果/error)作为 handler 返回值
- * 已移除的 VS Code 专属命令(viewScm、openTerminal、openFile、viewDiff 系列、codeReview 等)不再支持;
+ * 已移除的 VS Code 专属命令(viewScm、openTerminal、viewDiff 系列、codeReview 等)不再支持;
+ * openFile 改由 worker 调 host 的 editor.open 实现(打开工作区文件);
  * copyToClipboard、copyFilePath、openExternalUrl、showErrorMessage 由 frame 本地处理,不经过 worker。
  */
 import type * as GG from './types';

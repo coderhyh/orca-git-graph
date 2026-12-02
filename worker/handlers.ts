@@ -612,6 +612,21 @@ export async function handleMessage(orca: OrcaWorkerApi, msg: GG.RequestMessage)
 			return { command: 'merge', actionOn: msg.actionOn, error: await ds.merge(msg.repo, msg.obj, msg.actionOn, msg.createNewCommit, msg.squash, msg.noCommit) };
 		}
 
+		case 'openFile': {
+			// 用 host 的 editor.open 在 Orca 编辑器页签中打开工作区文件(hash 参数为原版协议兼容保留,未使用)
+			const { repoPathByWorkspaceId } = await listRepos(orca);
+			const workspaceId = Object.keys(repoPathByWorkspaceId).find((id) => repoPathByWorkspaceId[id] === msg.repo) ?? null;
+			if (workspaceId === null) {
+				return { command: 'openFile', error: '无法定位仓库对应的项目,请确认该仓库仍在 Orca 的项目列表中。' };
+			}
+			try {
+				await orca.host.call('editor.open', { workspaceId: workspaceId, path: msg.filePath });
+			} catch (err) {
+				return { command: 'openFile', error: err instanceof Error ? err.message : String(err) };
+			}
+			return { command: 'openFile', error: null };
+		}
+
 		case 'popStash': {
 			const ds = await getDataSource(orca);
 			return { command: 'popStash', error: await ds.popStash(msg.repo, msg.selector, msg.reinstateIndex) };
