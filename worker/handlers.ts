@@ -6,6 +6,7 @@
  * 状态持久化见 ./storage.ts;仓库列表来自 orca.host.call('workspace.list')。
  */
 import * as cp from 'child_process';
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import { initLocale } from '../editor/i18n';
 import type { OrcaWorkerApi } from 'orca/worker';
@@ -322,11 +323,45 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	const repoName = repoPath.endsWith('/') ? repoPath.slice(0, -1) : repoPath;
 	const slashIdx = repoName.lastIndexOf('/');
 	const displayName = slashIdx >= 0 ? repoName.slice(slashIdx + 1) : repoName;
-	const dir = path.join(repoPath, '.git', 'graph-view');
-	fs.mkdirSync(dir, { recursive: true });
-	const filePath = path.join(dir, displayName + '.gitgraph');
+	// 常规仓库:.git 是目录,视图文件放 .git/graph-view/;git worktree 的 .git 是文件(ENOTDIR),
+	// 此时放仓库根的 .gitgraph-view/ 并向主仓库 info/exclude 追加忽略,保持 git 状态干净
+	let viewDir = path.join(repoPath, '.git', 'graph-view');
+	let fileKey = displayName;
+	try {
+		if (!fs.statSync(path.join(repoPath, '.git')).isDirectory()) {
+			viewDir = path.join(repoPath, '.gitgraph-view');
+			fileKey = displayName + '.' + createHash('sha256').update(repoPath).digest('hex').slice(0, 8);
+			ensureWorktreeExclude(repoPath);
+		}
+	} catch { /* .git 缺失时 listRepos 已拦截,此处防御 */ }
+	fs.mkdirSync(viewDir, { recursive: true });
+	const filePath = path.join(viewDir, fileKey + '.gitgraph');
 	fs.writeFileSync(filePath, JSON.stringify({ plugin: 'git-graph', repo: repoPath }, null, '\t') + '\n');
 	await orca.host.call('editor.open', { workspaceId: workspaceId, path: path.relative(repoPath, filePath) });
+}
+
+/**
+ * worktree 场景:解析 .git 文件的 gitdir(形如 <主仓库>/.git/worktrees/<名>),
+ * 向主仓库 .git/info/exclude 追加 /.gitgraph-view/,使视图目录在所有检出中保持 git 忽略。
+ * info/exclude 仅本机生效、不进版本库;写入失败时静默跳过(视图文件仍可用,只是出现在 git 状态里)。
+ */
+function ensureWorktreeExclude(repoPath: string): void {
+	try {
+		const content = fs.readFileSync(path.join(repoPath, '.git'), 'utf8');
+		const m = /^gitdir:\s*(.+)$/m.exec(content);
+		if (m === null) return;
+		const mainGitDir = m[1].trim().replace(/\/worktrees\/[^/]+$/, '');
+		if (!/\/\.git$/.test(mainGitDir)) return;
+		const infoDir = path.join(mainGitDir, 'info');
+		fs.mkdirSync(infoDir, { recursive: true });
+		const excludePath = path.join(infoDir, 'exclude');
+		let existing = '';
+		try {
+			existing = fs.readFileSync(excludePath, 'utf8');
+		} catch { /* 文件不存在则新建 */ }
+		if (existing.split(/\r?\n/).some((line) => line.trim() === '/.gitgraph-view/')) return;
+		fs.appendFileSync(excludePath, (existing !== '' && !existing.endsWith('\n') ? '\n' : '') + '/.gitgraph-view/\n');
+	} catch { /* 静默:忽略规则写入失败不影响打开功能 */ }
 }
 
 
