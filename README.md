@@ -32,7 +32,7 @@ orca plugin dev load . --json
 
 ### 使用
 
-1. 点击 Orca 标签栏的 **`+` 菜单**(或命令面板),选择 **Git Graph**,即可新建一个 Git Graph 页签。
+1. 点击 Orca 底部**状态栏**的 **Git Graph** 按钮,或在命令面板运行 **Git Graph: 打开当前项目的提交图**,即可新建一个 Git Graph 页签。
 2. 顶部下拉可切换仓库(Orca workspace 中的 Git 仓库)与分支过滤。
 3. 点击提交行展开提交详情(消息、作者、变更文件列表)。
 
