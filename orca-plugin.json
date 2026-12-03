@@ -2,7 +2,7 @@
 	"manifestVersion": 2,
 	"id": "git-graph",
 	"name": "Orca Git Graph",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"description": "以图形方式查看仓库的 Git 提交历史,并查看提交详情与文件差异。(Orca Git Graph)",
 	"author": {
 		"name": "Git Graph Contributors"
