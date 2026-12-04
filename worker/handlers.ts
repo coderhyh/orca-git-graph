@@ -15,6 +15,7 @@ import { DataSource, GitConfigKey } from '../src/git/dataSource';
 import type { GitCommitDetailsData } from '../src/git/dataSource';
 import { UNCOMMITTED, resolveGitExecutable } from '../src/git/utils';
 import type { GitExecutable } from '../src/git/utils';
+import { buildGitInvocation, isWslPath, toHostPath } from '../src/git/wsl';
 import type { BootstrapData } from '../src/protocol';
 import {
 	CommitDetailsViewLocation,
@@ -61,22 +62,40 @@ let loadCommitsRefreshId = 0;
 
 
 /**
+ * Resolve the Git executable once (lazily after activate) and return it; NULL when none is available.
+ */
+async function ensureGitExecutable(orca: OrcaWorkerApi): Promise<GitExecutable | null> {
+	if (!gitExecutableResolved) {
+		try {
+			gitExecutable = await resolveGitExecutable();
+		} catch {
+			gitExecutable = null; // 未找到 Git 可执行文件;DataSource 以 null 初始化,git 调用将报错
+		}
+		gitExecutableResolved = true;
+		orca.log(gitExecutable === null
+			? '未找到可用的 Git 可执行文件,Git Graph 的 git 操作将无法执行。'
+			: '使用 Git 可执行文件: ' + gitExecutable.path + ' (版本 ' + gitExecutable.version + ')'
+				+ (gitExecutable.wslDistro !== null ? ' [WSL: ' + gitExecutable.wslDistro + ']' : ''));
+	}
+	return gitExecutable;
+}
+
+/** WSL distro used to reach POSIX repository paths from a Windows host; NULL when not applicable. */
+async function getWslDistro(orca: OrcaWorkerApi): Promise<string | null> {
+	return (await ensureGitExecutable(orca))?.wslDistro ?? null;
+}
+
+/** Path module matching the repository path style (POSIX for WSL paths on a Windows host). */
+function pathApiFor(repoPath: string): path.PlatformPath {
+	return isWslPath(repoPath) ? path.posix : path;
+}
+
+/**
  * 获取 DataSource 实例(activate 后首次使用时惰性创建并解析 Git 可执行文件)。
  */
 async function getDataSource(orca: OrcaWorkerApi): Promise<DataSource> {
 	if (dataSource === null) {
-		if (!gitExecutableResolved) {
-			try {
-				gitExecutable = await resolveGitExecutable();
-			} catch {
-				gitExecutable = null; // 未找到 Git 可执行文件;DataSource 以 null 初始化,git 调用将报错
-			}
-			gitExecutableResolved = true;
-			orca.log(gitExecutable === null
-				? '未找到可用的 Git 可执行文件,Git Graph 的 git 操作将无法执行。'
-				: '使用 Git 可执行文件: ' + gitExecutable.path + ' (版本 ' + gitExecutable.version + ')');
-		}
-		dataSource = new DataSource(gitExecutable);
+		dataSource = new DataSource(await ensureGitExecutable(orca));
 	}
 	return dataSource;
 }
@@ -87,9 +106,9 @@ async function getDataSource(orca: OrcaWorkerApi): Promise<DataSource> {
 /**
  * 检查路径是否为 git 仓库:.git 目录(普通仓库)或 .git 文件(worktree / 子模块)都算。
  */
-function isGitRepoPath(repoPath: string): boolean {
+function isGitRepoPath(repoPath: string, wslDistro: string | null): boolean {
 	try {
-		fs.statSync(path.join(repoPath, '.git'));
+		fs.statSync(toHostPath(pathApiFor(repoPath).join(repoPath, '.git'), wslDistro));
 		return true;
 	} catch {
 		return false;
@@ -113,9 +132,10 @@ async function listRepos(orca: OrcaWorkerApi): Promise<{ repos: GG.GitRepoSet; r
 		return { repos, repoPathByWorkspaceId }; // host 调用失败时按无仓库处理
 	}
 	const savedStates = await getRepoStates(orca);
+	const wslDistro = await getWslDistro(orca);
 	for (const row of workspaceRows) {
 		const repoPath = row.path;
-		if (typeof repoPath !== 'string' || repoPath === '' || !isGitRepoPath(repoPath)) continue;
+		if (typeof repoPath !== 'string' || repoPath === '' || !isGitRepoPath(repoPath, wslDistro)) continue;
 		repos[repoPath] = Object.assign({}, DEFAULT_REPO_STATE, typeof savedStates[repoPath] !== 'undefined' ? savedStates[repoPath] : {}, { name: null });
 		if (typeof row.id === 'string' && row.id !== '') repoPathByWorkspaceId[row.id] = repoPath;
 	}
@@ -325,19 +345,23 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	const displayName = slashIdx >= 0 ? repoName.slice(slashIdx + 1) : repoName;
 	// 常规仓库:.git 是目录,视图文件放 .git/graph-view/;git worktree 的 .git 是文件(ENOTDIR),
 	// 此时放仓库根的 .gitgraph-view/ 并向主仓库 info/exclude 追加忽略,保持 git 状态干净
-	let viewDir = path.join(repoPath, '.git', 'graph-view');
+	// 路径按仓库风格拼接(WSL 仓库用 POSIX),仅在调用 fs 时转换为宿主机可访问的路径
+	const wslDistro = await getWslDistro(orca);
+	const repoPathApi = pathApiFor(repoPath);
+	const hostPath = (p: string) => toHostPath(p, wslDistro);
+	let viewDir = repoPathApi.join(repoPath, '.git', 'graph-view');
 	let fileKey = displayName;
 	try {
-		if (!fs.statSync(path.join(repoPath, '.git')).isDirectory()) {
-			viewDir = path.join(repoPath, '.gitgraph-view');
+		if (!fs.statSync(hostPath(repoPathApi.join(repoPath, '.git'))).isDirectory()) {
+			viewDir = repoPathApi.join(repoPath, '.gitgraph-view');
 			fileKey = displayName + '.' + createHash('sha256').update(repoPath).digest('hex').slice(0, 8);
-			ensureWorktreeExclude(repoPath);
+			ensureWorktreeExclude(repoPath, wslDistro);
 		}
 	} catch { /* .git 缺失时 listRepos 已拦截,此处防御 */ }
-	fs.mkdirSync(viewDir, { recursive: true });
-	const filePath = path.join(viewDir, fileKey + '.gitgraph');
-	fs.writeFileSync(filePath, JSON.stringify({ plugin: 'git-graph', repo: repoPath }, null, '\t') + '\n');
-	await orca.host.call('editor.open', { workspaceId: workspaceId, path: path.relative(repoPath, filePath) });
+	fs.mkdirSync(hostPath(viewDir), { recursive: true });
+	const filePath = repoPathApi.join(viewDir, fileKey + '.gitgraph');
+	fs.writeFileSync(hostPath(filePath), JSON.stringify({ plugin: 'git-graph', repo: repoPath }, null, '\t') + '\n');
+	await orca.host.call('editor.open', { workspaceId: workspaceId, path: repoPathApi.relative(repoPath, filePath) });
 }
 
 /**
@@ -345,16 +369,17 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
  * 向主仓库 .git/info/exclude 追加 /.gitgraph-view/,使视图目录在所有检出中保持 git 忽略。
  * info/exclude 仅本机生效、不进版本库;写入失败时静默跳过(视图文件仍可用,只是出现在 git 状态里)。
  */
-function ensureWorktreeExclude(repoPath: string): void {
+function ensureWorktreeExclude(repoPath: string, wslDistro: string | null): void {
 	try {
-		const content = fs.readFileSync(path.join(repoPath, '.git'), 'utf8');
+		const repoPathApi = pathApiFor(repoPath);
+		const content = fs.readFileSync(toHostPath(repoPathApi.join(repoPath, '.git'), wslDistro), 'utf8');
 		const m = /^gitdir:\s*(.+)$/m.exec(content);
 		if (m === null) return;
 		const mainGitDir = m[1].trim().replace(/\/worktrees\/[^/]+$/, '');
 		if (!/\/\.git$/.test(mainGitDir)) return;
-		const infoDir = path.join(mainGitDir, 'info');
-		fs.mkdirSync(infoDir, { recursive: true });
-		const excludePath = path.join(infoDir, 'exclude');
+		const infoDir = repoPathApi.join(mainGitDir, 'info');
+		fs.mkdirSync(toHostPath(infoDir, wslDistro), { recursive: true });
+		const excludePath = toHostPath(repoPathApi.join(infoDir, 'exclude'), wslDistro);
 		let existing = '';
 		try {
 			existing = fs.readFileSync(excludePath, 'utf8');
@@ -380,7 +405,7 @@ export function startCommitWatcher(orca: OrcaWorkerApi): void {
 		void (async () => {
 			const repo = currentRepo;
 			if (typeof repo !== 'string' || repo === '') return;
-			const value = await readRepoSignature(repo);
+			const value = await readRepoSignature(await ensureGitExecutable(orca), repo);
 			if (value === null) return;
 			if (lastSignature !== null && lastSignature.repo === repo && lastSignature.value !== value) {
 				orca.panels.post('repo.refresh', { repo: repo });
@@ -391,17 +416,19 @@ export function startCommitWatcher(orca: OrcaWorkerApi): void {
 }
 
 /** 读取仓库的变化签名(HEAD 指向 + stash 列表);仓库不可读(如空仓库)时返回 null。 */
-async function readRepoSignature(repo: string): Promise<string | null> {
-	const head = await execGit(repo, ['rev-parse', 'HEAD']);
+async function readRepoSignature(git: GitExecutable | null, repo: string): Promise<string | null> {
+	if (git === null) return null;
+	const head = await execGit(git, repo, ['rev-parse', 'HEAD']);
 	if (head === null) return null;
-	const stashes = await execGit(repo, ['stash', 'list', '--format=%H']);
+	const stashes = await execGit(git, repo, ['stash', 'list', '--format=%H']);
 	return head + '\n' + (stashes ?? '');
 }
 
 /** 在仓库目录执行 git 命令并返回 stdout;失败(命令不存在/空仓库等)返回 null。 */
-function execGit(repo: string, args: string[]): Promise<string | null> {
+function execGit(git: GitExecutable, repo: string, args: string[]): Promise<string | null> {
+	const invocation = buildGitInvocation(git.path, args, repo, git.wslDistro);
 	return new Promise((resolve) => {
-		cp.execFile('git', ['-C', repo, ...args], { maxBuffer: 1024 * 1024 }, (err, stdout) => {
+		cp.execFile(invocation.command, invocation.args, { cwd: invocation.cwd, maxBuffer: 1024 * 1024, windowsHide: true }, (err, stdout) => {
 			resolve(err === null ? stdout.toString() : null);
 		});
 	});
