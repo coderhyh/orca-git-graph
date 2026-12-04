@@ -2,6 +2,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { GitRepoSet, RepoDropdownOrder } from '../types';
+import { detectWslDistro } from './wsl';
 
 export const UNCOMMITTED = '*';
 export const UNABLE_TO_FIND_GIT_MSG = '无法找到可用的 Git 可执行文件。请安装 Git 并确保 "git" 命令在 PATH 中可用,然后重试。';
@@ -242,6 +243,8 @@ export function resolveSpawnOutput(cmd: cp.ChildProcess) {
 export interface GitExecutable {
 	readonly path: string;
 	readonly version: string;
+	/** WSL distro whose git serves WSL (POSIX) repository paths on a Windows host; NULL elsewhere. */
+	readonly wslDistro: string | null;
 }
 
 /**
@@ -257,9 +260,26 @@ export async function resolveGitExecutable(preferred?: string): Promise<GitExecu
 	switch (process.platform) {
 		case 'darwin':
 			return findGitOnDarwin();
+		case 'win32':
+			return findGitOnWindows();
 		default:
 			return getGitExecutable('git');
 	}
+}
+
+/**
+ * Find a Git executable on Windows. Orca workspaces in WSL are reported with POSIX paths, so git inside
+ * the default WSL distro is preferred when available; otherwise the native git on PATH is used.
+ * @returns A Git executable.
+ */
+async function findGitOnWindows() {
+	const distro = await detectWslDistro();
+	if (distro !== null) {
+		try {
+			return await getGitExecutable('git', distro);
+		} catch (_) { }
+	}
+	return getGitExecutable('git');
 }
 
 /**
@@ -294,11 +314,14 @@ function findGitOnDarwin() {
  * @param path The path of the Git executable.
  * @returns The GitExecutable data.
  */
-export function getGitExecutable(path: string) {
+export function getGitExecutable(path: string, wslDistro: string | null = null) {
 	return new Promise<GitExecutable>((resolve, reject) => {
-		resolveSpawnOutput(cp.spawn(path, ['--version'])).then((values) => {
+		const cmd = wslDistro !== null
+			? cp.spawn('wsl.exe', ['-d', wslDistro, '--exec', path, '--version'], { windowsHide: true })
+			: cp.spawn(path, ['--version']);
+		resolveSpawnOutput(cmd).then((values) => {
 			if (values[0].code === 0) {
-				resolve({ path: path, version: values[1].toString().trim().replace(/^git version /, '') });
+				resolve({ path: path, version: values[1].toString().trim().replace(/^git version /, ''), wslDistro: wslDistro });
 			} else {
 				reject();
 			}

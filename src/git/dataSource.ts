@@ -4,6 +4,7 @@ import * as path from 'path';
 import { t } from '../../editor/i18n';
 import { CommitOrdering, DateType, DeepWriteable, ErrorInfo, ErrorInfoExtensionPrefix, GitCommit, GitCommitDetails, GitCommitStash, GitConfigLocation, GitFileChange, GitFileStatus, GitPushBranchMode, GitRepoConfig, GitRepoConfigBranches, GitResetMode, GitSignature, GitSignatureStatus, GitStash, GitTagDetails, MergeActionOn, RebaseActionOn, SquashMessageFormat, TagType, Writeable } from '../types';
 import { Disposable, GitExecutable, GitVersionRequirement, UNABLE_TO_FIND_GIT_MSG, UNCOMMITTED, constructIncompatibleGitVersionMessage, doesVersionMeetRequirement, getPathFromStr, getPathFromUri, pathWithTrailingSlash, realpath, resolveSpawnOutput } from './utils';
+import { buildGitInvocation } from './wsl';
 
 const DRIVE_LETTER_PATH_REGEX = /^[a-z]:\//;
 const EOL_REGEX = /\r\n|\r|\n/g;
@@ -1744,8 +1745,10 @@ export class DataSource extends Disposable {
 				return reject(UNABLE_TO_FIND_GIT_MSG);
 			}
 
-			resolveSpawnOutput(cp.spawn(this.gitExecutable.path, args, {
-				cwd: repo
+			const invocation = buildGitInvocation(this.gitExecutable.path, args, repo, this.gitExecutable.wslDistro);
+			resolveSpawnOutput(cp.spawn(invocation.command, invocation.args, {
+				cwd: invocation.cwd,
+				windowsHide: true
 			})).then((values) => {
 				const status = values[0], stdout = values[1], stderr = values[2];
 				if (status.code === 0 || ignoreExitCode) {

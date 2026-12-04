@@ -3,7 +3,8 @@
 	"private": true,
 	"description": "Git Graph 的 Orca 插件版:以图形方式查看仓库的 Git 提交历史。",
 	"scripts": {
-		"typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
+		"test": "node --test 'test/*.test.ts'"
 	},
 	"devDependencies": {
 		"@types/node": "^22.0.0",

@@ -27,7 +27,9 @@ function dispatch(response: GG.ResponseMessage): void {
  */
 export async function request(msg: GG.RequestMessage): Promise<GG.ResponseMessage> {
 	try {
-		const output = await orca.plugin.request(msg.command as string, msg as unknown as JsonValue, { timeoutMs: 120000 });
+		// Orca validates the payload as JSON; a JSON round-trip drops `undefined` fields that it would reject.
+		const payload = JSON.parse(JSON.stringify(msg)) as JsonValue;
+		const output = await orca.plugin.request(msg.command as string, payload, { timeoutMs: 120000 });
 		return output as unknown as GG.ResponseMessage;
 	} catch (err) {
 		const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : 'unknown';

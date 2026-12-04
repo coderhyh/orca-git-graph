@@ -68,7 +68,13 @@ export default function activate(orca: OrcaWorkerApi): void {
 	handleCommand(orca, 'getBootstrap', (input) => getBootstrap(orca, input as { workspaceId?: unknown }));
 	// 「打开 Git Graph」命令(状态栏项 / 命令面板):在来源项目创建并打开以仓库名命名的视图文件
 	orca.commands.register('git-graph.open', async () => {
-		await openGitGraphView(orca);
+		try {
+			await openGitGraphView(orca);
+		} catch (err) {
+			// Orca only shows a generic failure toast, so keep the cause in the plugin log
+			orca.log('git-graph.open failed: ' + (err instanceof Error ? err.message : String(err)));
+			throw err;
+		}
 	});
 	for (const command of COMMANDS) {
 		handleCommand(orca, command, async (input) => handleMessage(orca, input as GG.RequestMessage));
