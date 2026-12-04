@@ -16,6 +16,7 @@ import type { GitCommitDetailsData } from '../src/git/dataSource';
 import { UNCOMMITTED, resolveGitExecutable } from '../src/git/utils';
 import type { GitExecutable } from '../src/git/utils';
 import { buildGitInvocation, isWslPath, toHostPath } from '../src/git/wsl';
+import { pathFromWorkspaceId } from '../src/workspaceId';
 import type { BootstrapData } from '../src/protocol';
 import {
 	CommitDetailsViewLocation,
@@ -56,6 +57,20 @@ let gitExecutable: GitExecutable | null = null;
 let gitExecutableResolved = false;
 /** 当前打开的仓库(对应原 GitGraphView.currentRepo,变化时记录 lastActiveRepo)。 */
 let currentRepo: string | null = null;
+/**
+ * Workspace ids seen through `workspace.readContext`. `workspace.list` omits workspaces of remote
+ * runtimes (e.g. WSL) for a worker on the Windows host, so these ids are merged into the repo list.
+ */
+const contextWorkspaceIds = new Set<string>();
+/** The most recently remembered context workspace (used when a frame cannot name its workspace). */
+let lastContextWorkspaceId: string | null = null;
+
+/** Remember a workspace id reported by `workspace.readContext` so its repository can be listed. */
+function rememberContextWorkspace(workspaceId: string | null): void {
+	if (workspaceId === null || workspaceId === '') return;
+	contextWorkspaceIds.add(workspaceId);
+	lastContextWorkspaceId = workspaceId;
+}
 /** 原 GitGraphView 维护的 refreshId 起点值(bootstrap 返回,前端自行递增)。 */
 let loadRepoInfoRefreshId = 0;
 let loadCommitsRefreshId = 0;
@@ -129,7 +144,14 @@ async function listRepos(orca: OrcaWorkerApi): Promise<{ repos: GG.GitRepoSet; r
 			workspaceRows.push({ id: workspace.id, path: workspace.path });
 		}
 	} catch {
-		return { repos, repoPathByWorkspaceId }; // host 调用失败时按无仓库处理
+		// host 调用失败时仍继续,使用 readContext 记下的工作区
+	}
+	const listedIds = new Set(workspaceRows.map((row) => row.id));
+	for (const workspaceId of contextWorkspaceIds) {
+		const workspacePath = pathFromWorkspaceId(workspaceId);
+		if (workspacePath !== null && !listedIds.has(workspaceId)) {
+			workspaceRows.push({ id: workspaceId, path: workspacePath });
+		}
 	}
 	const savedStates = await getRepoStates(orca);
 	const wslDistro = await getWslDistro(orca);
@@ -305,9 +327,10 @@ export async function getBootstrap(orca: OrcaWorkerApi, input?: { workspaceId?: 
 	try {
 		initLocale((await getGlobalViewState(orca)).locale ?? 'en');
 	} catch { /* 保持默认 'en' */ }
-	const { repos, repoPathByWorkspaceId } = await listRepos(orca);
 	// 打开 Git Graph 页签的来源 workspace 优先作为默认仓库(来自 frame 的 workspace.readContext)
-	const requestedWorkspaceId = typeof input?.workspaceId === 'string' ? input.workspaceId : null;
+	const requestedWorkspaceId = typeof input?.workspaceId === 'string' ? input.workspaceId : lastContextWorkspaceId;
+	rememberContextWorkspace(requestedWorkspaceId);
+	const { repos, repoPathByWorkspaceId } = await listRepos(orca);
 	const resolvedRepo = requestedWorkspaceId !== null ? repoPathByWorkspaceId[requestedWorkspaceId] : undefined;
 	const sourceRepo = resolvedRepo !== undefined && resolvedRepo in repos ? resolvedRepo : null;
 	return {
@@ -335,6 +358,7 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	if (workspaceId === null) {
 		throw new Error('没有聚焦的项目,请先在侧边栏选中一个项目。');
 	}
+	rememberContextWorkspace(workspaceId);
 	const { repos, repoPathByWorkspaceId } = await listRepos(orca);
 	const repoPath = repoPathByWorkspaceId[workspaceId];
 	if (repoPath === undefined || !(repoPath in repos)) {
