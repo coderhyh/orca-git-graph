@@ -30,18 +30,59 @@ function buildDom(): void {
 	document.body.append(view);
 }
 
+/** getBootstrap 的响应是否有效(bridge.request 失败时返回仅含 error 的降级对象,不含 initialState)。 */
+function isBootstrapData(value: unknown): value is BootstrapData {
+	return typeof value === 'object' && value !== null && 'initialState' in value && 'globalState' in value;
+}
+
+/**
+ * 获取 bootstrap 数据。host 对 plugin.request 的 params.input 做 JsonValue 校验,
+ * 含显式 `undefined` 属性的请求(如 folder workspace 无 workspaceId 时)会被拒
+ * (`invalid_params: input: Invalid input`)且重试无效,故构造请求时剔除 undefined 字段;
+ * 残余的瞬时校验失败再以退避重试兜底。
+ */
+async function requestBootstrapWithRetry(workspaceId: string | undefined, viewRepo: string | undefined): Promise<BootstrapData> {
+	const msg = JSON.parse(JSON.stringify({ command: 'getBootstrap', workspaceId: workspaceId, repo: viewRepo })) as GG.RequestMessage;
+	const delaysMs = [0, 400, 1000, 2000];
+	let lastResult: unknown = null;
+	for (let attempt = 0; attempt < delaysMs.length; attempt++) {
+		if (delaysMs[attempt] > 0) await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
+		lastResult = await request(msg);
+		if (isBootstrapData(lastResult)) return lastResult;
+		console.error(`[Git Graph] getBootstrap 第 ${attempt + 1} 次尝试失败:`, JSON.stringify(lastResult));
+	}
+	throw new Error('getBootstrap 多次重试后仍失败: ' + JSON.stringify(lastResult));
+}
+
+/** 视图文件内容里记录的仓库路径(视图文件为 `{"plugin":"git-graph","repo":"<path>"}`),解析失败返回 undefined。 */
+async function readViewFileRepo(): Promise<string | undefined> {
+	try {
+		const doc = await orca.document?.get();
+		if (doc === undefined || doc.content.kind !== 'text') return undefined;
+		const parsed = JSON.parse(doc.content.text) as { repo?: unknown };
+		return typeof parsed.repo === 'string' && parsed.repo !== '' ? parsed.repo : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 async function bootstrap(): Promise<void> {
 	try {
 		injectStyles();
 		buildDom();
 
 		// 读取打开来源的 workspace,让 worker 默认选中该项目对应的仓库
+		// (folder workspace 聚焦时可能没有 workspaceId,此时由 worker 退回最近使用的仓库)
 		const context = await readWorkspaceContext();
-		const boot = (await request({ command: 'getBootstrap', workspaceId: context?.workspaceId } as unknown as GG.RequestMessage)) as unknown as BootstrapData;
+		const workspaceId = typeof context?.workspaceId === 'string' && context.workspaceId !== '' ? context.workspaceId : undefined;
+		const viewRepo = await readViewFileRepo();
+		const boot = await requestBootstrapWithRetry(workspaceId, viewRepo);
 		const globalWindow = window as unknown as Record<string, unknown>;
 		globalWindow.initialState = boot.initialState;
 		globalWindow.globalState = boot.globalState;
 		globalWindow.workspaceState = boot.workspaceState;
+		globalWindow.workspaceRepos = boot.workspaceRepos ?? null;
+		globalWindow.workspacePath = boot.workspacePath ?? null;
 
 		const viewState = await getViewState();
 

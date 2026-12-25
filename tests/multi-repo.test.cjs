@@ -73,6 +73,12 @@ test('folder workspace: lists both linked repositories, opens graph and files wi
 	assert.deepEqual(Object.keys(boot.initialState.repos).sort(), [a, b].sort());
 	assert.equal(boot.initialState.lastActiveRepo, b);
 	assert.equal(boot.initialState.repos[unregistered], undefined);
+	// 下拉分组:工作区内的仓库置顶,工作区外的仓库(即使已注册)不进入分组
+	assert.deepEqual(boot.workspaceRepos, [a, b].sort());
+	assert.equal(boot.workspacePath, root);
+	const byViewFile = await getBootstrap(orca, { workspaceId: null, repo: a });
+	assert.deepEqual(byViewFile.workspaceRepos, [a, b].sort());
+	assert.equal(byViewFile.workspacePath, root);
 	await openGitGraphView(orca);
 	assert.deepEqual(opened[0], { workspaceId: 'folder', path: relative('nested', 'b', '.git', 'graph-view', 'b.gitgraph') });
 	assert.equal(JSON.parse(fs.readFileSync(path.join(root, opened[0].path))).repo, b);
@@ -97,6 +103,9 @@ test('single repo on older host preserves the original editor paths', async (t) 
 	const boot = await getBootstrap(orca, { workspaceId: 'single' });
 	assert.deepEqual(Object.keys(boot.initialState.repos), [root]);
 	assert.equal(boot.initialState.lastActiveRepo, root);
+	// 单仓库不产生下拉分组
+	assert.equal(boot.workspaceRepos, undefined);
+	assert.equal(boot.workspacePath, undefined);
 	await openGitGraphView(orca);
 	await handleMessage(orca, { command: 'openFile', repo: root, filePath: 'file.txt', hash: '' });
 	assert.deepEqual(opened, [
@@ -133,8 +142,11 @@ test('nested project is deduplicated with its worktree row and refresh picks up 
 	assert.deepEqual(Object.keys(boot.initialState.repos).sort(), [root, a].sort());
 	assert.equal(boot.initialState.lastActiveRepo, root);
 	projects.push(project('b', b));
-	const refreshed = await handleMessage(orca, { command: 'loadRepos', check: true });
+	const refreshed = await handleMessage(orca, { command: 'loadRepos', check: true, repo: a });
 	assert.deepEqual(Object.keys(refreshed.repos).sort(), [root, a, b].sort());
+	// 刷新响应同样携带下拉分组信息(以 frame 传入的当前仓库为分组依据)
+	assert.deepEqual(refreshed.workspaceRepos, [root, a, b].sort());
+	assert.equal(refreshed.workspacePath, root);
 	await handleMessage(orca, { command: 'openFile', repo: a, filePath: 'file.txt', hash: '' });
 	assert.deepEqual(opened[0], { workspaceId: 'root', path: relative('a', 'file.txt') });
 });

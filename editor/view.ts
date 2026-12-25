@@ -112,6 +112,10 @@ class GitGraphView {
 	private readonly repoDropdown: Dropdown;
 	private readonly branchDropdown: Dropdown;
 
+	/** 视图所属工作区内的仓库与根路径(多仓库下拉置顶分组用);非多仓库场景为 null。 */
+	private workspaceRepos: ReadonlyArray<string> | null = workspaceRepos;
+	private workspacePath: string | null = workspacePath;
+
 	private readonly viewElem: HTMLElement;
 	private readonly controlsElem: HTMLElement;
 	private readonly tableElem: HTMLElement;
@@ -242,8 +246,12 @@ class GitGraphView {
 
 	/* Loading Data */
 
-	public loadRepos(repos: GG.GitRepoSet, lastActiveRepo: string | null, loadViewTo: GG.LoadGitGraphViewTo) {
+	public loadRepos(repos: GG.GitRepoSet, lastActiveRepo: string | null, loadViewTo: GG.LoadGitGraphViewTo, workspaceRepos?: ReadonlyArray<string>, workspacePath?: string) {
 		this.gitRepos = repos;
+		if (workspaceRepos !== undefined && workspacePath !== undefined) {
+			this.workspaceRepos = workspaceRepos;
+			this.workspacePath = workspacePath;
+		}
 		this.saveState();
 
 		let newRepo: string;
@@ -373,7 +381,7 @@ class GitGraphView {
 				refreshState.inProgress = false;
 				this.loadViewTo = null;
 				this.renderRefreshButton();
-				sendMessage({ command: 'loadRepos', check: true });
+				sendMessage({ command: 'loadRepos', check: true, repo: this.currentRepo });
 			}
 		}
 	}
@@ -1048,7 +1056,7 @@ class GitGraphView {
 	}
 
 	public renderRepoDropdownOptions(repo?: string) {
-		this.repoDropdown.setOptions(getRepoDropdownOptions(this.gitRepos), [repo || this.currentRepo]);
+		this.repoDropdown.setOptions(getRepoDropdownOptions(this.gitRepos, this.workspaceRepos, this.workspacePath), [repo || this.currentRepo]);
 	}
 
 
@@ -3162,7 +3170,7 @@ export function init(viewState: unknown): void {
 				gitGraph.processLoadRepoInfoResponse(msg);
 				break;
 			case 'loadRepos':
-				gitGraph.loadRepos(msg.repos, msg.lastActiveRepo, msg.loadViewTo);
+				gitGraph.loadRepos(msg.repos, msg.lastActiveRepo, msg.loadViewTo, msg.workspaceRepos, msg.workspacePath);
 				break;
 			case 'merge':
 				refreshOrDisplayError(msg.error, t('无法合并') + actionOnLabel(msg.actionOn));
@@ -3646,7 +3654,7 @@ function actionOnLabel(actionOn: GG.MergeActionOn | GG.RebaseActionOn): string {
 	}
 }
 
-function getRepoDropdownOptions(repos: Readonly<GG.GitRepoSet>) {
+function getRepoDropdownOptions(repos: Readonly<GG.GitRepoSet>, workspaceRepos: ReadonlyArray<string> | null, workspacePath: string | null) {
 	const repoPaths = getSortedRepositoryPaths(repos, initialState.config.repoDropdownOrder);
 	const paths: string[] = [], names: string[] = [], distinctNames: string[] = [], firstSep: number[] = [];
 	const resolveAmbiguous = (indexes: number[]) => {
@@ -3733,7 +3741,29 @@ function getRepoDropdownOptions(repos: Readonly<GG.GitRepoSet>) {
 		}
 		options.push({ name: names[i], value: repoPaths[i], hint: hint });
 	}
-	return options;
+	return groupWorkspaceReposFirst(options, workspaceRepos, workspacePath, repos);
+}
+
+/**
+ * 把视图所属工作区内的仓库置顶为独立分组,其余仓库归入"其他仓库"分组,避免在全局列表中翻找。
+ * 工作区信息缺失(单仓库/仓库不属于任何工作区)时保持原有平铺顺序。
+ */
+function groupWorkspaceReposFirst(
+	options: DropdownOption[],
+	workspaceRepos: ReadonlyArray<string> | null,
+	workspacePath: string | null,
+	repos: Readonly<GG.GitRepoSet>
+): DropdownOption[] {
+	if (workspaceRepos === null || workspacePath === null) return options;
+	const workspaceSet = new Set(workspaceRepos.filter((repoPath) => repoPath in repos));
+	if (workspaceSet.size === 0) return options;
+	const inWorkspace = options.filter((option) => workspaceSet.has(option.value));
+	const others = options.filter((option) => !workspaceSet.has(option.value));
+	if (inWorkspace.length === 0) return options;
+	const label = workspacePath.substring(workspacePath.lastIndexOf('/') + 1);
+	const markWorkspace = (list: DropdownOption[]) => list.map((option) => ({ ...option, group: label + t('（当前工作区）') }));
+	const markOthers = (list: DropdownOption[]) => list.map((option) => ({ ...option, group: t('其他仓库') }));
+	return [...markWorkspace(inWorkspace), ...markOthers(others)];
 }
 
 function runAction(msg: GG.RequestMessage, action: string) {

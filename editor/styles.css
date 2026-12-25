@@ -1551,6 +1551,22 @@ label > input[type=radio]:checked ~ .customRadio:after{
 	opacity:0.6;
 	margin-left:8px;
 }
+.dropdownGroupHeader{
+	padding:5px 10px 3px;
+	font-size:11px;
+	font-weight:600;
+	opacity:0.6;
+	-webkit-user-select:none;
+	user-select:none;
+	text-overflow:ellipsis;
+	white-space:nowrap;
+	overflow:hidden;
+}
+.dropdownOptions .dropdownOption + .dropdownGroupHeader,
+.dropdownGroupHeader + .dropdownGroupHeader{
+	border-top:1px solid var(--orca-border);
+	margin-top:3px;
+}
 .dropdownOptionInfo{
 	position:absolute;
 	width:14px;

@@ -7,6 +7,10 @@ declare global {
 	const initialState: GG.GitGraphViewInitialState;
 	const globalState: GG.GitGraphViewGlobalState;
 	const workspaceState: GG.GitGraphViewWorkspaceState;
+	/** 视图所属工作区内的仓库(已排序);非多仓库场景由 main.ts 初始化为 null。 */
+	const workspaceRepos: ReadonlyArray<string> | null;
+	/** 所属工作区的根路径,用于下拉分组标题;与 workspaceRepos 同时为 null/有效。 */
+	const workspacePath: string | null;
 
 	type Config = GG.GitGraphViewConfig;
 

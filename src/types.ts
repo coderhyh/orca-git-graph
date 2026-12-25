@@ -954,12 +954,18 @@ export interface ResponseLoadRepoInfo extends ResponseWithErrorInfo {
 export interface RequestLoadRepos extends BaseMessage {
 	readonly command: 'loadRepos';
 	readonly check: boolean;
+	/** frame 当前视图的仓库,用于计算下拉的工作区分组;worker 侧退回 lastActiveRepo。 */
+	readonly repo?: string;
 }
 export interface ResponseLoadRepos extends BaseMessage {
 	readonly command: 'loadRepos';
 	readonly repos: GitRepoSet;
 	readonly lastActiveRepo: string | null;
 	readonly loadViewTo: LoadGitGraphViewTo;
+	/** 视图所属工作区内的仓库(已排序);非多仓库场景为 undefined。 */
+	readonly workspaceRepos?: ReadonlyArray<string>;
+	/** 所属工作区的根路径,用于下拉分组标题。 */
+	readonly workspacePath?: string;
 }
 
 export const enum MergeActionOn {

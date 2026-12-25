@@ -14,6 +14,10 @@ export interface BootstrapData {
 	readonly initialState: GG.GitGraphViewInitialState;
 	readonly globalState: GG.GitGraphViewGlobalState;
 	readonly workspaceState: GG.GitGraphViewWorkspaceState;
+	/** 视图所属工作区(多仓库父文件夹)内的仓库,已排序;非多仓库场景为 undefined。下拉置顶分组用。 */
+	readonly workspaceRepos?: ReadonlyArray<string>;
+	/** 所属工作区的根路径,用于下拉分组标题;与 workspaceRepos 同时返回。 */
+	readonly workspacePath?: string;
 }
 
 declare module 'orca' {

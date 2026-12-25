@@ -5,6 +5,8 @@ interface DropdownOption {
 	readonly name: string;
 	readonly value: string;
 	readonly hint?: string;
+	/** 分组标题;相邻同名分组的选项会以一个不可点击的小标题分隔。undefined 时不标组。 */
+	readonly group?: string;
 }
 
 /**
@@ -225,7 +227,14 @@ class Dropdown {
 		this.currentValueElem.innerHTML = escapeHtml(curValueText);
 
 		let html = '';
+		let lastGroup: string | undefined;
 		for (let i = 0; i < this.options.length; i++) {
+			const group = this.options[i].group;
+			if (group !== lastGroup) {
+				// 相邻同名分组只插一个标题;标题不属于 .dropdownOption,不参与点击与筛选
+				if (typeof group === 'string' && group !== '') html += '<div class="dropdownGroupHeader">' + escapeHtml(group) + '</div>';
+				lastGroup = group;
+			}
 			const escapedName = escapeHtml(this.options[i].name);
 			html += '<div class="dropdownOption' + (this.optionsSelected[i] ? ' ' + CLASS_SELECTED : '') + '" data-id="' + i + '" title="' + escapedName + '">' +
 				(this.multipleAllowed && this.optionsSelected[i] ? '<div class="dropdownOptionMultiSelected">' + SVG_ICONS.check + '</div>' : '') +
@@ -251,11 +260,17 @@ class Dropdown {
 	 */
 	private filter() {
 		let val = this.filterInput.value.toLowerCase(), match, matches = false;
+		// 选项元素与分组头混排,用 .dropdownOption 查询保持与 this.options 的索引对应
+		const optionElems = this.optionsElem.querySelectorAll<HTMLElement>('.dropdownOption');
+		const filtering = val !== '';
 		for (let i = 0; i < this.options.length; i++) {
 			match = this.options[i].name.toLowerCase().indexOf(val) > -1;
-			(<HTMLElement>this.optionsElem.children[i]).style.display = match ? 'block' : 'none';
+			if (optionElems[i] !== null && optionElems[i] !== undefined) optionElems[i].style.display = match ? 'block' : 'none';
 			if (match) matches = true;
 		}
+		// 筛选时隐藏分组标题(避免留下无内容的孤标题),浏览时恢复
+		const groupHeaders = this.optionsElem.querySelectorAll<HTMLElement>('.dropdownGroupHeader');
+		for (let i = 0; i < groupHeaders.length; i++) groupHeaders[i].style.display = filtering ? 'none' : 'block';
 		this.filterInput.style.display = 'block';
 		this.noResultsElem.style.display = matches ? 'none' : 'block';
 	}

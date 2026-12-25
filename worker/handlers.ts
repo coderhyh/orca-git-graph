@@ -330,9 +330,30 @@ function openPullRequestUrl(config: GG.PullRequestConfig, sourceOwner: string, s
 /* Bootstrap */
 
 /**
+ * 计算视图所属工作区(多仓库父文件夹)内的仓库集合,供 Repository 下拉置顶分组。
+ * 以视图文件指定的仓库(优先)或仓库来源工作区反查所在工作区,列出其中全部仓库;
+ * 仓库同时属于单仓库工作区与多仓库父文件夹时,取仓库数更多者(即多仓库上下文)。
+ * 非多仓库场景(所有所属工作区内均只有一个仓库)返回空对象,下拉保持原有平铺。
+ */
+async function getWorkspaceRepoGroup(orca: OrcaWorkerApi, preferredRepo: string | null): Promise<Pick<BootstrapData, 'workspaceRepos' | 'workspacePath'>> {
+	const { repos, workspacePathById } = await listRepos(orca);
+	const repoPath = preferredRepo !== null && preferredRepo in repos ? preferredRepo : null;
+	if (repoPath === null) return {};
+	let best: { path: string; repos: string[] } | null = null;
+	for (const workspacePath of Object.values(workspacePathById)) {
+		if (!containsPath(workspacePath, repoPath)) continue;
+		const members = Object.keys(repos).filter((repo) => containsPath(workspacePath, repo)).sort();
+		if (members.length > 1 && (best === null || members.length > best.repos.length)) best = { path: workspacePath, repos: members };
+	}
+	if (best === null) return {};
+	// 响应体过 host 的 JSON 校验:非多仓库场景必须整体省略字段,不能带 undefined 值
+	return { workspaceRepos: best.repos, workspacePath: best.path };
+}
+
+/**
  * 组装 frame 启动所需的初始数据(对应原 getHtmlForWebview 中的 initialState/globalState/workspaceState)。
  */
-export async function getBootstrap(orca: OrcaWorkerApi, input?: { workspaceId?: unknown }): Promise<BootstrapData> {
+export async function getBootstrap(orca: OrcaWorkerApi, input?: { workspaceId?: unknown; repo?: unknown }): Promise<BootstrapData> {
 	// 在此同步点初始化 worker 侧语言(getBootstrap 是每个页签打开的必经首请求,先于一切文案生成,
 	// 避免 activate 的异步初始化与首个 loadCommits 竞态导致 worker 侧文案(如"未提交的变更")语言错误)
 	try {
@@ -343,17 +364,23 @@ export async function getBootstrap(orca: OrcaWorkerApi, input?: { workspaceId?: 
 	const requestedWorkspaceId = typeof input?.workspaceId === 'string' ? input.workspaceId : null;
 	const resolvedRepo = requestedWorkspaceId !== null ? repoPathByWorkspaceId[requestedWorkspaceId] : undefined;
 	const sourceRepo = resolvedRepo !== undefined && resolvedRepo in repos ? resolvedRepo : null;
+	const lastActiveRepo = sourceRepo !== null ? sourceRepo : await getLastActiveRepo(orca);
+	// 下拉分组依据:视图文件内容里记录的仓库(最准确),退回来源仓库/最近使用的仓库
+	const viewFileRepo = typeof input?.repo === 'string' && input.repo !== '' ? input.repo : null;
+	const group = await getWorkspaceRepoGroup(orca, viewFileRepo ?? lastActiveRepo);
 	return {
 		initialState: {
 			config: DEFAULT_VIEW_CONFIG,
-			lastActiveRepo: sourceRepo !== null ? sourceRepo : await getLastActiveRepo(orca),
+			lastActiveRepo: lastActiveRepo,
 			loadViewTo: null,
 			repos: repos,
 			loadRepoInfoRefreshId: loadRepoInfoRefreshId,
 			loadCommitsRefreshId: loadCommitsRefreshId
 		},
 		globalState: await getGlobalViewState(orca),
-		workspaceState: await getWorkspaceViewState(orca)
+		workspaceState: await getWorkspaceViewState(orca),
+		// 响应过 host 的 JSON 校验:含显式 undefined 属性会被拒,故非多仓库场景整体省略分组字段
+		...('workspaceRepos' in group ? { workspaceRepos: group.workspaceRepos, workspacePath: group.workspacePath } : {})
 	};
 }
 
@@ -472,11 +499,17 @@ export async function handleMessage(orca: OrcaWorkerApi, msg: GG.RequestMessage)
 		case 'loadRepos': {
 			// 仓库列表每次由 workspace.list 现算(自动覆盖原 checkReposExist 的存在性检查),msg.check 无需单独处理。
 			const { repos } = await listRepos(orca);
+			const lastActiveRepo = await getLastActiveRepo(orca);
+			// 分组依据:frame 当前视图的仓库,退回最近使用的仓库
+			const current = typeof msg.repo === 'string' && msg.repo !== '' ? msg.repo : lastActiveRepo ?? currentRepo;
+			const group = await getWorkspaceRepoGroup(orca, current);
 			return {
 				command: 'loadRepos',
 				repos: repos,
-				lastActiveRepo: await getLastActiveRepo(orca),
-				loadViewTo: null
+				lastActiveRepo: lastActiveRepo,
+				loadViewTo: null,
+				// 同 getBootstrap:非多仓库场景整体省略分组字段,避免 undefined 属性过不了 JSON 校验
+				...('workspaceRepos' in group ? { workspaceRepos: group.workspaceRepos, workspacePath: group.workspacePath } : {})
 			};
 		}
 

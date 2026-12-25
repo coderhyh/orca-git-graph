@@ -564,6 +564,8 @@ const EN: Record<string, string> = {
 	无结果: 'No results',
 	'筛选{0}...': 'Filter {0}...',
 	'未找到结果。': 'No results found.',
+	'（当前工作区）': ' (current workspace)',
+	其他仓库: 'Other repositories',
 	'无法{0}，输入中包含一个或多个无效字符。': 'Unable to {0}: one or more of the entered characters are invalid.',
 
 	/* 文件变更类型/签名/时间(utils) */
