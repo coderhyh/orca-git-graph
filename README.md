@@ -33,7 +33,7 @@ orca plugin dev load . --json
 ### 使用
 
 1. 点击 Orca 底部**状态栏**的 **Git Graph** 按钮,或在命令面板运行 **Git Graph: 打开当前项目的提交图**,即可新建一个 Git Graph 页签。
-2. 顶部下拉可切换仓库(Orca workspace 中的 Git 仓库)与分支过滤。
+2. 顶部下拉可切换仓库(含 Orca 多仓库项目中已关联的本地 Git 仓库)与分支过滤。从多仓库文件夹打开时，可直接选择子仓库查看其提交历史。
 3. 点击提交行展开提交详情(消息、作者、变更文件列表)。
 
 ## 功能
@@ -73,6 +73,7 @@ src/
 npm install                        # 安装类型依赖(typescript、@types/node)
 orca plugin types .                # 生成 Orca API 类型到 .orca/types/(必须先执行,见下方说明)
 npm run typecheck                  # TypeScript 检查(editor + worker 双 tsconfig)
+node --test tests/multi-repo.test.cjs  # 多仓库/单仓库/worktree 回归测试
 orca plugin dev watch . --check --json   # 开发热重载(首次加载需批准权限)
 orca plugin shot . --editor <file>.gitgraph --json   # 截图验证
 orca plugin check . --json         # 静态检查

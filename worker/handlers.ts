@@ -96,30 +96,83 @@ function isGitRepoPath(repoPath: string): boolean {
 	}
 }
 
+type WorkspaceRow = { id: string; path: string; hostId?: string | null };
+type RepoLocation = { workspaceId: string; workspacePath: string };
+
+// Git Graph 的现有仓库名/下拉逻辑使用正斜杠,Windows 上也保持该形式。
+function normalizeRepoPath(repoPath: string): string {
+	return path.resolve(repoPath).split(path.sep).join('/');
+}
+
+function isLocalHost(hostId?: string | null): boolean {
+	return hostId === undefined || hostId === null || hostId === 'local';
+}
+
+/** 路径必须位于该 workspace 内(不能把同名前缀的兄弟目录算进去)。 */
+function containsPath(root: string, target: string): boolean {
+	const relative = path.relative(root, target);
+	return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep));
+}
+
 /**
- * 从 Orca 的工作区列表组装已知仓库集合:每个含 .git 的 workspace 路径作为一个仓库,
- * per-repo 状态取存储的覆盖值并补齐默认字段(name 始终为 null,对应原 GitRepoSet[name]=null)。
+ * Orca 以 workspace.list 返回工作区,多仓库项目的父级文件夹不一定是 Git 仓库。
+ * project.list 则返回已关联的 Git 项目;仅补充当前工作区目录内的本地仓库,
+ * 不递归扫描文件系统。旧版 host 不支持 project.list 时仍使用原工作区列表。
  */
-async function listRepos(orca: OrcaWorkerApi): Promise<{ repos: GG.GitRepoSet; repoPathByWorkspaceId: Record<string, string> }> {
+async function listRepos(orca: OrcaWorkerApi): Promise<{
+	repos: GG.GitRepoSet;
+	repoPathByWorkspaceId: Record<string, string>;
+	workspacePathById: Record<string, string>;
+	locationByRepoPath: Record<string, RepoLocation>;
+}> {
 	const repos: GG.GitRepoSet = {};
 	const repoPathByWorkspaceId: Record<string, string> = {};
-	const workspaceRows: { id?: string; path: string }[] = [];
+	const workspacePathById: Record<string, string> = {};
+	const locationByRepoPath: Record<string, RepoLocation> = {};
+	const output = { repos, repoPathByWorkspaceId, workspacePathById, locationByRepoPath };
+	let workspaceRows: WorkspaceRow[];
 	try {
 		const result = await orca.host.call('workspace.list');
-		for (const workspace of result.workspaces) {
-			workspaceRows.push({ id: workspace.id, path: workspace.path });
-		}
+		workspaceRows = result.workspaces.filter((row) => isLocalHost(row.hostId) && typeof row.id === 'string' && row.id !== '' && typeof row.path === 'string' && path.isAbsolute(row.path));
 	} catch {
-		return { repos, repoPathByWorkspaceId }; // host 调用失败时按无仓库处理
+		return output;
 	}
 	const savedStates = await getRepoStates(orca);
+	const addRepo = (repoPath: string) => {
+		if (!isGitRepoPath(repoPath) || repoPath in repos) return;
+		repos[repoPath] = Object.assign({}, DEFAULT_REPO_STATE, savedStates[repoPath] ?? {}, { name: null });
+	};
 	for (const row of workspaceRows) {
-		const repoPath = row.path;
-		if (typeof repoPath !== 'string' || repoPath === '' || !isGitRepoPath(repoPath)) continue;
-		repos[repoPath] = Object.assign({}, DEFAULT_REPO_STATE, typeof savedStates[repoPath] !== 'undefined' ? savedStates[repoPath] : {}, { name: null });
-		if (typeof row.id === 'string' && row.id !== '') repoPathByWorkspaceId[row.id] = repoPath;
+		workspacePathById[row.id] = normalizeRepoPath(row.path);
+		addRepo(workspacePathById[row.id]);
 	}
-	return { repos, repoPathByWorkspaceId };
+	try {
+		const { projects } = await orca.host.call('project.list');
+		for (const project of projects) {
+			if (project.kind !== 'git' || !isLocalHost(project.hostId) || !path.isAbsolute(project.path)) continue;
+			const repoPath = normalizeRepoPath(project.path);
+			if (workspaceRows.some((row) => containsPath(row.path, repoPath))) addRepo(repoPath);
+		}
+	} catch { /* 兼容旧版 host API 或项目列表暂时不可用 */ }
+
+	const repoPaths = Object.keys(repos).sort();
+	const lastActiveRepo = await getLastActiveRepo(orca);
+	for (const row of workspaceRows) {
+		const root = workspacePathById[row.id];
+		const candidates = repoPaths.filter((repoPath) => containsPath(root, repoPath));
+		const defaultRepo = candidates.includes(root) ? root
+			: lastActiveRepo !== null && candidates.includes(lastActiveRepo) ? lastActiveRepo : candidates[0];
+		if (defaultRepo !== undefined) repoPathByWorkspaceId[row.id] = defaultRepo;
+
+		for (const repoPath of candidates) {
+			const existing = locationByRepoPath[repoPath];
+			// 优先使用最接近仓库根的 workspace;单仓库的原有文件打开方式不变。
+			if (existing === undefined || (existing.workspacePath !== root && containsPath(existing.workspacePath, root))) {
+				locationByRepoPath[repoPath] = { workspaceId: row.id, workspacePath: root };
+			}
+		}
+	}
+	return output;
 }
 
 
@@ -315,14 +368,12 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	if (workspaceId === null) {
 		throw new Error('没有聚焦的项目,请先在侧边栏选中一个项目。');
 	}
-	const { repos, repoPathByWorkspaceId } = await listRepos(orca);
+	const { repos, repoPathByWorkspaceId, workspacePathById } = await listRepos(orca);
 	const repoPath = repoPathByWorkspaceId[workspaceId];
 	if (repoPath === undefined || !(repoPath in repos)) {
 		throw new Error('当前项目不是 Git 仓库,无法打开 Git Graph。');
 	}
-	const repoName = repoPath.endsWith('/') ? repoPath.slice(0, -1) : repoPath;
-	const slashIdx = repoName.lastIndexOf('/');
-	const displayName = slashIdx >= 0 ? repoName.slice(slashIdx + 1) : repoName;
+	const displayName = path.basename(repoPath);
 	// 常规仓库:.git 是目录,视图文件放 .git/graph-view/;git worktree 的 .git 是文件(ENOTDIR),
 	// 此时放仓库根的 .gitgraph-view/ 并向主仓库 info/exclude 追加忽略,保持 git 状态干净
 	let viewDir = path.join(repoPath, '.git', 'graph-view');
@@ -337,7 +388,7 @@ export async function openGitGraphView(orca: OrcaWorkerApi): Promise<void> {
 	fs.mkdirSync(viewDir, { recursive: true });
 	const filePath = path.join(viewDir, fileKey + '.gitgraph');
 	fs.writeFileSync(filePath, JSON.stringify({ plugin: 'git-graph', repo: repoPath }, null, '\t') + '\n');
-	await orca.host.call('editor.open', { workspaceId: workspaceId, path: path.relative(repoPath, filePath) });
+	await orca.host.call('editor.open', { workspaceId: workspaceId, path: path.relative(workspacePathById[workspaceId], filePath) });
 }
 
 /**
@@ -702,13 +753,24 @@ export async function handleMessage(orca: OrcaWorkerApi, msg: GG.RequestMessage)
 
 		case 'openFile': {
 			// 用 host 的 editor.open 在 Orca 编辑器页签中打开工作区文件(hash 参数为原版协议兼容保留,未使用)
-			const { repoPathByWorkspaceId } = await listRepos(orca);
-			const workspaceId = Object.keys(repoPathByWorkspaceId).find((id) => repoPathByWorkspaceId[id] === msg.repo) ?? null;
-			if (workspaceId === null) {
+			const { locationByRepoPath, workspacePathById } = await listRepos(orca);
+			let location: RepoLocation | undefined = locationByRepoPath[msg.repo];
+			// 从多仓库文件夹打开时优先留在当前 workspace,路径以 workspace 根为基准。
+			try {
+				const context = await orca.host.call('workspace.readContext');
+				const workspaceId = context?.workspaceId;
+				const workspacePath = workspaceId === undefined ? undefined : workspacePathById[workspaceId];
+				if (location !== undefined && workspaceId !== undefined && workspacePath !== undefined && containsPath(workspacePath, msg.repo)) {
+					location = { workspaceId, workspacePath };
+				}
+			} catch { /* 使用仓库的默认 workspace */ }
+			if (location === undefined) {
 				return { command: 'openFile', error: '无法定位仓库对应的项目,请确认该仓库仍在 Orca 的项目列表中。' };
 			}
 			try {
-				await orca.host.call('editor.open', { workspaceId: workspaceId, path: msg.filePath });
+				const filePath = path.resolve(msg.repo, msg.filePath);
+				if (!containsPath(msg.repo, filePath)) return { command: 'openFile', error: '文件不在当前仓库内。' };
+				await orca.host.call('editor.open', { workspaceId: location.workspaceId, path: path.relative(location.workspacePath, filePath) });
 			} catch (err) {
 				return { command: 'openFile', error: err instanceof Error ? err.message : String(err) };
 			}
